@@ -180,7 +180,7 @@ REST_FRAMEWORK = {
         'anon': '100/hour',
         'user': '1000/hour',
         'otp_resend': '5/hour',
-        'login': '10/hour',
+        'login': '60/hour',
         'admin_login': '10/hour'
     }
 }
