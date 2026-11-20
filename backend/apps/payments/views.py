@@ -147,12 +147,17 @@ class CreatePaymentIntentView(APIView):
         )
 
         if gateway == PaymentIntent.Gateway.PAYSTACK:
+            # Split automatically to the host's own Paystack subaccount when
+            # they've set one up; otherwise the full amount still goes to the
+            # platform account, same as before -- a host who hasn't onboarded
+            # for payouts yet isn't blocked from taking bookings.
             paystack_data = paystack_client.initialize_transaction(
                 email=request.user.email,
                 amount=amount,
                 currency=booking.currency,
                 reference=intent.reference,
                 callback_url=f'{settings.SITE_URL}/booking/{booking.id}',
+                subaccount=booking.host.paystack_subaccount_code,
             )
             if paystack_data is None:
                 intent.delete()

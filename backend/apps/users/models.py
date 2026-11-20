@@ -124,6 +124,15 @@ class User(AbstractUser):
     company_name = models.CharField(max_length=200, blank=True)
     business_license = models.CharField(max_length=100, blank=True)
     tax_id = models.CharField(max_length=100, blank=True)
+
+    # Payout account for split payments -- a host's cut of a booking settles
+    # here automatically via Paystack, instead of us moving money manually.
+    # account_name is Paystack's own resolution of the account, kept for
+    # display/confirmation, not something the host types in themselves.
+    payout_bank_code = models.CharField(max_length=20, blank=True, default='')
+    payout_account_number = models.CharField(max_length=50, blank=True, default='')
+    payout_account_name = models.CharField(max_length=150, blank=True, default='')
+    paystack_subaccount_code = models.CharField(max_length=100, blank=True, default='')
     
     # Preferences
     preferred_language = models.CharField(max_length=10, default='en')

@@ -307,6 +307,16 @@ class ReferralSerializer(serializers.Serializer):
         return value
 
 
+class HostPayoutAccountSerializer(serializers.Serializer):
+    """
+    Serializer for a host submitting their payout bank details. Only takes
+    the two fields a host actually knows; account_name and the Paystack
+    subaccount_code are resolved/created server-side, never client-supplied.
+    """
+    bank_code = serializers.CharField(max_length=20)
+    account_number = serializers.CharField(max_length=50)
+
+
 class UserStatsSerializer(serializers.Serializer):
     """
     Serializer for user statistics

@@ -196,6 +196,11 @@ class Booking(models.Model):
             return self.payment_status in (self.PaymentStatus.PENDING, self.PaymentStatus.UNPAID)
         return False
 
+    @property
+    def host(self):
+        """The host who owns whichever listing this booking is for."""
+        return self.bnb_listing.host if self.bnb_listing_id else self.hotel.host
+
     def __str__(self):
         booking_type = "Hotel" if self.hotel else "BnB"
         return f"Booking #{self.id} - {booking_type} - {self.traveler_id} - {self.check_in} to {self.check_out}"

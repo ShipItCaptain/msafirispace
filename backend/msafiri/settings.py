@@ -358,6 +358,12 @@ MPESA_WEBHOOK_ALLOWED_IPS = [
 PAYSTACK_PUBLIC_KEY = config('PAYSTACK_PUBLIC_KEY', default='')
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='')
 PAYSTACK_ENVIRONMENT = config('PAYSTACK_ENVIRONMENT', default='test')
+
+# Flat commission taken on every split payment -- set on each host's Paystack
+# subaccount at creation time, so Paystack applies it automatically per
+# transaction. Client-confirmed rate; the platform absorbs Paystack's own
+# processing fee (Paystack's default `bearer`), not the host.
+PLATFORM_COMMISSION_PERCENT = config('PLATFORM_COMMISSION_PERCENT', default=10, cast=int)
 WEBHOOK_TEST_TOKEN = config('WEBHOOK_TEST_TOKEN', default='')
 
 # Security Settings

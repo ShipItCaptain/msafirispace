@@ -48,4 +48,6 @@ urlpatterns = [
     path('host/dashboard/summary/', views.HostDashboardSummaryView.as_view(), name='host-dashboard-summary'),
     path('host/hotel-restaurant/', views.HotelRestaurantHostProfileView.as_view(), name='hotel-restaurant-profile'),
     path('host/bnb/', views.BnBHostProfileView.as_view(), name='bnb-profile'),
+    path('host/payout-account/', views.HostPayoutAccountView.as_view(), name='host-payout-account'),
+    path('payout-banks/', views.payout_bank_list, name='payout-bank-list'),
 ]

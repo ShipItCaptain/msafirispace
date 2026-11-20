@@ -30,10 +30,11 @@ from .serializers import (
     ReferralSerializer, UserStatsSerializer,
     AddRoleSerializer, SwitchRoleSerializer,
     HotelRestaurantHostProfileSerializer, BnBHostProfileSerializer,
-    HostOnboardingSerializer
+    HostOnboardingSerializer, HostPayoutAccountSerializer
 )
 from .models import User, UserProfile, UserAddress
 from .services.otp import send_verification_code, check_code
+from apps.payments import paystack_client
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -897,6 +898,82 @@ def host_onboarding_status(request):
     if hotel_profile and hotel_profile.onboarding_completed_at:
         return Response({'onboarding_completed': True, 'host_category': 'hotel_restaurant'})
     return Response({'onboarding_completed': False, 'host_category': None})
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def payout_bank_list(request):
+    """
+    Kenya bank list (name + code) for the payout setup form's bank picker --
+    proxied from Paystack rather than hardcoded, so it stays current.
+    """
+    banks = paystack_client.list_banks()
+    if banks is None:
+        return Response({'error': 'Could not fetch bank list. Please try again.'}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response(banks)
+
+
+class HostPayoutAccountView(APIView):
+    """
+    Lets a host set up where their share of split payments gets paid out.
+    GET returns the current status; POST verifies the submitted account with
+    Paystack, creates a Paystack Subaccount against it (at the platform's
+    flat commission rate), and stores the resulting subaccount_code -- that
+    code is what CreatePaymentIntentView passes on future bookings for this
+    host's listings so Paystack splits the payment automatically.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        return Response({
+            'configured': bool(user.paystack_subaccount_code),
+            'payout_account_name': user.payout_account_name,
+            'payout_bank_code': user.payout_bank_code,
+            'payout_account_number': user.payout_account_number,
+        })
+
+    def post(self, request):
+        user = request.user
+        if not user.is_host:
+            return Response({'error': 'Only host accounts can set up a payout account.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = HostPayoutAccountSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        bank_code = serializer.validated_data['bank_code']
+        account_number = serializer.validated_data['account_number']
+
+        resolved = paystack_client.resolve_account(account_number, bank_code)
+        if resolved is None:
+            return Response(
+                {'error': 'Could not verify that bank account. Double-check the account number and bank.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        business_name = user.company_name or user.get_full_name() or user.email
+        subaccount = paystack_client.create_subaccount(
+            business_name=business_name,
+            bank_code=bank_code,
+            account_number=account_number,
+            percentage_charge=settings.PLATFORM_COMMISSION_PERCENT,
+        )
+        if subaccount is None:
+            return Response({'error': 'Could not set up the payout account with Paystack. Please try again.'}, status=status.HTTP_502_BAD_GATEWAY)
+
+        user.payout_bank_code = bank_code
+        user.payout_account_number = account_number
+        user.payout_account_name = resolved.get('account_name', '')
+        user.paystack_subaccount_code = subaccount['subaccount_code']
+        user.save(update_fields=[
+            'payout_bank_code', 'payout_account_number',
+            'payout_account_name', 'paystack_subaccount_code',
+        ])
+
+        return Response({
+            'message': 'Payout account set up successfully.',
+            'payout_account_name': user.payout_account_name,
+            'configured': True,
+        })
 
 
 class HotelRestaurantHostProfileView(APIView):
