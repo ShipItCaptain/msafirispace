@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.core.mail import EmailMultiAlternatives
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -35,6 +35,7 @@ from .serializers import (
     AdminPaymentIntentSerializer,
     AdminPaymentSerializer,
     AdminPaymentWebhookEventSerializer,
+    AdminHostPayoutSerializer,
     AdminPromotionSerializer,
     AdminReviewSerializer,
     AdminSelfSerializer,
@@ -640,6 +641,20 @@ class AdminPaymentWebhookEventListView(generics.ListAPIView):
     filterset_fields = ['provider', 'processed']
     search_fields = ['event_key', 'request_id']
     ordering_fields = ['created_at']
+
+
+class AdminHostPayoutListView(generics.ListAPIView):
+    # `roles` (not the legacy `user_type` field) is the source of truth used
+    # everywhere else in the app -- a user can hold a host role (and need a
+    # payout account) without user_type ever having been set to 'host'.
+    queryset = User.objects.filter(
+        Q(roles__contains=[User.Role.BNB_HOST]) | Q(roles__contains=[User.Role.HOTEL_HOST])
+    ).order_by('-date_joined')
+    serializer_class = AdminHostPayoutSerializer
+    permission_classes = [IsManagerialOrSystemAdmin]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['email', 'company_name', 'payout_account_name']
+    ordering_fields = ['email', 'date_joined']
 
 
 class AdminAdminsListView(generics.ListAPIView):

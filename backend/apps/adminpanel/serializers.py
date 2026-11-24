@@ -195,6 +195,21 @@ class AdminPaymentWebhookEventSerializer(serializers.ModelSerializer):
         fields = ['id', 'provider', 'event_key', 'request_id', 'payload', 'processed', 'processing_notes', 'created_at']
 
 
+class AdminHostPayoutSerializer(serializers.ModelSerializer):
+    configured = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'email', 'company_name', 'roles',
+            'payout_bank_code', 'payout_account_name', 'paystack_subaccount_code',
+            'configured',
+        ]
+
+    def get_configured(self, user):
+        return bool(user.paystack_subaccount_code)
+
+
 class AdminActionLogSerializer(serializers.ModelSerializer):
     actor_email = serializers.EmailField(source='actor.email', read_only=True, default=None)
 

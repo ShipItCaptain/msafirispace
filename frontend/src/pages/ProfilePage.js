@@ -15,6 +15,7 @@ const SECTIONS = [
   { id: 'personal', label: 'Personal info' },
   { id: 'login', label: 'Login & security' },
   { id: 'preferences', label: 'Preferences' },
+  { id: 'payout', label: 'Payout account', hostOnly: true },
 ];
 
 const GENDER_OPTIONS = [
@@ -121,6 +122,8 @@ const ProfilePage = () => {
     new_password: '',
     new_password_confirm: '',
   });
+  const [payout, setPayout] = useState({ loaded: false, banks: [], status: null });
+  const [payoutForm, setPayoutForm] = useState({ bank_code: '', account_number: '' });
 
   const syncFromDetail = (data) => {
     setDetail(data);
@@ -231,6 +234,58 @@ const ProfilePage = () => {
       toast.success('Password updated');
     } catch (err) {
       toast.error(getApiErrorDetails(err, 'Could not change password').message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    if (section !== 'payout' || payout.loaded) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [banks, payoutStatus] = await Promise.all([
+          authAPI.getPayoutBanks(),
+          authAPI.getPayoutAccount(),
+        ]);
+        if (cancelled) return;
+        setPayout({ loaded: true, banks: banks || [], status: payoutStatus });
+        setPayoutForm({
+          bank_code: payoutStatus?.payout_bank_code || '',
+          account_number: payoutStatus?.payout_account_number || '',
+        });
+      } catch (err) {
+        if (!cancelled) toast.error(getApiErrorDetails(err, 'Could not load payout settings').message);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [section, payout.loaded]);
+
+  const handleSavePayout = async () => {
+    if (!payoutForm.bank_code || !payoutForm.account_number.trim()) {
+      toast.error('Choose a bank and enter your account number');
+      return;
+    }
+    try {
+      setSaving(true);
+      const response = await authAPI.savePayoutAccount({
+        bank_code: payoutForm.bank_code,
+        account_number: payoutForm.account_number.trim(),
+      });
+      setPayout((p) => ({
+        ...p,
+        status: {
+          ...p.status,
+          configured: true,
+          payout_account_name: response.payout_account_name,
+          payout_bank_code: payoutForm.bank_code,
+          payout_account_number: payoutForm.account_number.trim(),
+        },
+      }));
+      setEditingField(null);
+      toast.success('Payout account saved');
+    } catch (err) {
+      toast.error(getApiErrorDetails(err, 'Could not verify that bank account').message);
     } finally {
       setSaving(false);
     }
@@ -613,6 +668,75 @@ const ProfilePage = () => {
     </div>
   );
 
+  const renderPayout = () => {
+    const bankName = payout.banks.find((b) => b.code === payout.status?.payout_bank_code)?.name;
+    const maskedAccount = payout.status?.payout_account_number
+      ? `••••${payout.status.payout_account_number.slice(-4)}`
+      : null;
+    const summary = payout.status?.configured
+      ? [payout.status.payout_account_name, bankName, maskedAccount].filter(Boolean).join(' — ')
+      : null;
+
+    return (
+      <div>
+        <h2 className="text-xl font-semibold text-gray-900 mb-1">Payout account</h2>
+        <p className="text-sm text-gray-500 mb-6">
+          Where your share of each booking settles. Msafiri's commission is deducted automatically at checkout — the rest goes straight to this account.
+        </p>
+
+        <FieldRow
+          label="Bank account"
+          value={summary}
+          hint="Verified against the bank's own records before it's saved"
+          editing={editingField === 'payout'}
+          onEdit={() => setEditingField('payout')}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Bank</label>
+              <select
+                className={inputClass}
+                value={payoutForm.bank_code}
+                onChange={(e) => setPayoutForm((f) => ({ ...f, bank_code: e.target.value }))}
+              >
+                <option value="">Select bank</option>
+                {payout.banks.map((bank) => (
+                  <option key={bank.code} value={bank.code}>{bank.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Account number</label>
+              <input
+                className={inputClass}
+                value={payoutForm.account_number}
+                onChange={(e) => setPayoutForm((f) => ({ ...f, account_number: e.target.value }))}
+              />
+            </div>
+          </div>
+          <EditActions
+            saving={saving}
+            saveLabel="Verify & save"
+            onCancel={() => {
+              setEditingField(null);
+              setPayoutForm({
+                bank_code: payout.status?.payout_bank_code || '',
+                account_number: payout.status?.payout_account_number || '',
+              });
+            }}
+            onSave={handleSavePayout}
+          />
+        </FieldRow>
+      </div>
+    );
+  };
+
+  // `roles` (not the legacy `user_type` field) is the source of truth used
+  // everywhere else in the app (RoleGuard, RoleSwitcher) -- a user can hold
+  // a host role without user_type ever having been set to 'host'.
+  const isHost = (detail?.roles || []).some((role) => role === 'bnb_host' || role === 'hotel_host');
+  const visibleSections = SECTIONS.filter((s) => !s.hostOnly || isHost);
+
   return (
     <div className="min-h-screen bg-gray-50 pt-14 lg:pt-20">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -663,7 +787,7 @@ const ProfilePage = () => {
               </div>
 
               <nav className="mt-4 flex lg:flex-col gap-1 overflow-x-auto" aria-label="Account sections">
-                {SECTIONS.map((item) => (
+                {visibleSections.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -695,6 +819,7 @@ const ProfilePage = () => {
               {section === 'personal' && renderPersonal()}
               {section === 'login' && renderLogin()}
               {section === 'preferences' && renderPreferences()}
+              {section === 'payout' && renderPayout()}
             </main>
           </div>
         )}

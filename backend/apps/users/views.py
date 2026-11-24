@@ -935,7 +935,11 @@ class HostPayoutAccountView(APIView):
 
     def post(self, request):
         user = request.user
-        if not user.is_host:
+        # `roles` (not the legacy `user_type`/`is_host` field) is the actual
+        # source of truth used everywhere else in the app (RoleGuard,
+        # RoleSwitcher, listing creation) -- a user can hold a host role
+        # without user_type ever having been set to HOST.
+        if not set(user.roles or []) & {User.Role.BNB_HOST, User.Role.HOTEL_HOST}:
             return Response({'error': 'Only host accounts can set up a payout account.'}, status=status.HTTP_403_FORBIDDEN)
 
         serializer = HostPayoutAccountSerializer(data=request.data)

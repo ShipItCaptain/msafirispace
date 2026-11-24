@@ -192,6 +192,22 @@ export const authAPI = {
     return response.data;
   },
 
+  // Host payout account (Paystack subaccount split payments)
+  getPayoutBanks: async () => {
+    const response = await api.get('/auth/payout-banks/');
+    return response.data;
+  },
+
+  getPayoutAccount: async () => {
+    const response = await api.get('/auth/host/payout-account/');
+    return response.data;
+  },
+
+  savePayoutAccount: async (payload) => {
+    const response = await api.post('/auth/host/payout-account/', payload);
+    return response.data;
+  },
+
   // Request password reset
   requestPasswordReset: async (email) => {
     const response = await api.post('/auth/reset-password/', { email });
@@ -890,6 +906,7 @@ export const adminAPI = {
   getPayments: async (params = {}) => (await api.get('/admin/payments/', { params })).data,
   getPaymentIntents: async (params = {}) => (await api.get('/admin/payments/intents/', { params })).data,
   getPaymentWebhookEvents: async (params = {}) => (await api.get('/admin/payments/webhook-events/', { params })).data,
+  getHostPayouts: async (params = {}) => (await api.get('/admin/payments/host-payouts/', { params })).data,
 
   getAdmins: async (params = {}) => (await api.get('/admin/admins/', { params })).data,
   grantAdmin: async (email, tier) => (await api.post('/admin/admins/grant/', { email, tier })).data,

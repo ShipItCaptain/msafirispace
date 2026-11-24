@@ -37,6 +37,7 @@ urlpatterns = [
     path('payments/', views.AdminPaymentListView.as_view(), name='admin-payment-list'),
     path('payments/intents/', views.AdminPaymentIntentListView.as_view(), name='admin-payment-intent-list'),
     path('payments/webhook-events/', views.AdminPaymentWebhookEventListView.as_view(), name='admin-payment-webhook-list'),
+    path('payments/host-payouts/', views.AdminHostPayoutListView.as_view(), name='admin-host-payout-list'),
 
     path('admins/', views.AdminAdminsListView.as_view(), name='admin-admins-list'),
     path('admins/grant/', views.AdminGrantView.as_view(), name='admin-admins-grant'),

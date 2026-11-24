@@ -10,6 +10,7 @@ const TABS = [
   { id: 'payments', label: 'Payments' },
   { id: 'intents', label: 'Intents' },
   { id: 'webhooks', label: 'Webhook Events' },
+  { id: 'host-payouts', label: 'Host Payouts' },
 ];
 
 const SORT_OPTIONS = [
@@ -62,6 +63,31 @@ const WEBHOOK_COLUMNS = [
   { key: 'created_at', label: 'Date', render: (row) => new Date(row.created_at).toLocaleString() },
 ];
 
+const HOST_PAYOUT_COLUMNS = [
+  {
+    key: 'email',
+    label: 'Host',
+    render: (row) => (
+      <div className="flex items-center gap-2.5">
+        <InitialsAvatar name={row.company_name || row.email} />
+        <span>{row.company_name || row.email}</span>
+      </div>
+    ),
+  },
+  {
+    key: 'roles',
+    label: 'Type',
+    render: (row) => (
+      <span className="capitalize">
+        {(row.roles || []).filter((r) => r === 'bnb_host' || r === 'hotel_host').map((r) => r.replace('_', ' ')).join(', ') || '—'}
+      </span>
+    ),
+  },
+  { key: 'payout_account_name', label: 'Account name', render: (row) => row.payout_account_name || '—' },
+  { key: 'payout_bank_code', label: 'Bank code', render: (row) => row.payout_bank_code || '—' },
+  { key: 'configured', label: 'Payout setup', render: (row) => <StatusBadge status={row.configured ? 'success' : 'pending'} label={row.configured ? 'Configured' : 'Not set up'} /> },
+];
+
 const AdminPaymentsPage = () => {
   const [tab, setTab] = useState('payments');
   const [rows, setRows] = useState([]);
@@ -78,7 +104,8 @@ const AdminPaymentsPage = () => {
       if (search) params.search = search;
       const fetcher = tab === 'payments' ? adminAPI.getPayments
         : tab === 'intents' ? adminAPI.getPaymentIntents
-        : adminAPI.getPaymentWebhookEvents;
+        : tab === 'webhooks' ? adminAPI.getPaymentWebhookEvents
+        : adminAPI.getHostPayouts;
       const data = await fetcher(params);
       setRows(data.results || []);
       setCount(data.count || 0);
@@ -92,7 +119,10 @@ const AdminPaymentsPage = () => {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPage(1); }, [tab, search, sort]);
 
-  const columns = tab === 'payments' ? PAYMENT_COLUMNS : tab === 'intents' ? INTENT_COLUMNS : WEBHOOK_COLUMNS;
+  const columns = tab === 'payments' ? PAYMENT_COLUMNS
+    : tab === 'intents' ? INTENT_COLUMNS
+    : tab === 'webhooks' ? WEBHOOK_COLUMNS
+    : HOST_PAYOUT_COLUMNS;
 
   return (
     <div>
