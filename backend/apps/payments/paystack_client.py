@@ -57,6 +57,32 @@ def initialize_transaction(email: str, amount, currency: str, reference: str, ca
         return None
 
 
+def verify_transaction(reference: str):
+    """
+    Calls Paystack's Verify Transaction API to actively check a transaction's
+    status, rather than waiting for their webhook. Used as a fallback when a
+    guest is still on the payment-pending screen and the webhook hasn't
+    landed yet. Returns the response dict's 'data' (with 'status', 'id',
+    'reference') on success, or None if unconfigured or the request failed.
+    """
+    if not is_configured():
+        return None
+    try:
+        response = requests.get(
+            f'{BASE_URL}/transaction/verify/{reference}',
+            headers={'Authorization': f'Bearer {settings.PAYSTACK_SECRET_KEY}'},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get('status'):
+            return None
+        return payload.get('data')
+    except requests.RequestException:
+        logger.exception('Paystack verify_transaction request failed for reference %s', reference)
+        return None
+
+
 def list_banks(country: str = 'kenya', currency: str = 'KES'):
     """Returns Paystack's bank list (name + code) for the given country, or None on failure."""
     if not is_configured():

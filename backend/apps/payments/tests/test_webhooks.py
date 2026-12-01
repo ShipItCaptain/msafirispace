@@ -286,8 +286,11 @@ def test_paystack_webhook_is_idempotent_for_duplicate_callbacks():
     assert second.status_code == 200
     assert second.json().get('duplicate') is True
     assert Payment.objects.filter(provider_reference='987654').count() == 1
-    # Duplicate webhook delivery must not double-notify the host.
-    assert Notification.objects.filter(data__payment_id__isnull=False).count() == 1
+    # Duplicate webhook delivery must not double-notify the host or guest --
+    # one notification each (payment success notifies both), not two of either.
+    payment_notifications = Notification.objects.filter(data__payment_id__isnull=False)
+    assert payment_notifications.count() == 2
+    assert payment_notifications.filter(user=booking.traveler).count() == 1
 
 
 @pytest.mark.django_db
@@ -327,3 +330,29 @@ def test_paystack_webhook_notifies_host_when_payment_succeeds():
     assert notification.data['amount'] == '4000.00'
     assert notification.data['currency'] == 'KES'
     assert 'paid' in notification.message.lower()
+
+
+@pytest.mark.django_db
+@override_settings(PAYSTACK_SECRET_KEY='paystack_secret_for_tests', DEBUG=False)
+def test_retrieve_intent_falls_back_to_paystack_verify_when_webhook_hasnt_landed():
+    # Covers the gap flagged in the readiness review: a guest polling the
+    # intent endpoint got only our (possibly stale) local status, with no
+    # active check against Paystack if their webhook was delayed or lost.
+    booking, intent = _create_booking_with_intent(gateway=PaymentIntent.Gateway.PAYSTACK)
+
+    with patch('apps.payments.views.paystack_client.verify_transaction') as mock_verify:
+        mock_verify.return_value = {'status': 'success', 'id': 777222, 'reference': intent.reference}
+
+        client = APIClient()
+        client.force_authenticate(user=booking.traveler)
+        response = client.get(f'/api/v1/payments/intents/{intent.reference}/')
+
+    assert response.status_code == 200
+    assert response.json()['status'] == 'completed'
+    mock_verify.assert_called_once_with(intent.reference)
+
+    intent.refresh_from_db()
+    assert intent.status == PaymentIntent.Status.COMPLETED
+    assert Payment.objects.filter(booking=booking, provider_reference='777222').count() == 1
+    # Both host and guest get the receipt notification, same as the webhook path.
+    assert Notification.objects.filter(data__payment_id__isnull=False).count() == 2

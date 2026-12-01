@@ -98,6 +98,91 @@ def notify_host_about_payment_received(payment: Payment):
             )
 
 
+def notify_guest_about_payment_received(payment: Payment):
+    """
+    Mirrors notify_host_about_payment_received, but for the paying guest --
+    their receipt, since nothing previously told them payment went through
+    beyond whatever the checkout page itself showed.
+    """
+    booking = payment.booking
+    guest = booking.traveler
+    if not guest:
+        return
+
+    is_hotel_booking = bool(booking.hotel_id)
+    stay_name = (
+        booking.hotel.name if is_hotel_booking
+        else (booking.bnb_listing.title if booking.bnb_listing_id else 'your stay')
+    )
+    receipt_reference = payment.provider_reference or payment.reference
+    title = 'Payment received — booking confirmed'
+    message = (
+        f'We received your payment of {payment.currency} {payment.amount} for {stay_name} '
+        f'({booking.check_in} to {booking.check_out}). Receipt reference: {receipt_reference}.'
+    )
+
+    Notification.objects.create(
+        user=guest,
+        title=title,
+        message=message,
+        notification_type=Notification.Type.SUCCESS,
+        data={
+            'booking_id': booking.id,
+            'hotel_id': booking.hotel_id,
+            'bnb_listing_id': booking.bnb_listing_id,
+            'payment_id': payment.id,
+            'amount': str(payment.amount),
+            'currency': payment.currency,
+            'receipt_reference': receipt_reference,
+        },
+    )
+
+    if guest.email:
+        try:
+            send_mail(
+                title,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [guest.email],
+                fail_silently=True,
+            )
+        except Exception:
+            logger.exception(
+                "Payment received guest email failed",
+                extra={"booking_id": booking.id, "traveler_id": guest.id},
+            )
+
+
+def _record_paystack_payment_success(intent: PaymentIntent, provider_reference) -> Payment:
+    """
+    Shared by the Paystack webhook and the verify-on-poll fallback in
+    RetrievePaymentIntentView, so "payment succeeded" is handled in exactly
+    one place regardless of which path noticed it first. Idempotent via
+    get_or_create on provider_reference -- whichever path runs second just
+    finds the existing Payment row and skips re-notifying.
+    """
+    intent.status = PaymentIntent.Status.COMPLETED
+    intent.save(update_fields=['status', 'updated_at'])
+    payment, payment_created = Payment.objects.get_or_create(
+        booking=intent.booking,
+        provider_reference=str(provider_reference),
+        defaults={
+            'traveler': intent.traveler,
+            'gateway': Payment.Gateway.PAYSTACK,
+            'reference': generate_reference('PAY'),
+            'amount': intent.amount,
+            'currency': intent.currency,
+            'status': Payment.Status.SUCCESS,
+            'description': 'Paystack payment success',
+        },
+    )
+    _update_booking_payment_state(intent.booking)
+    if payment_created:
+        notify_host_about_payment_received(payment)
+        notify_guest_about_payment_received(payment)
+    return payment
+
+
 class CreatePaymentIntentView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -183,6 +268,20 @@ class RetrievePaymentIntentView(APIView):
             intent = PaymentIntent.objects.get(reference=reference, traveler=request.user)
         except PaymentIntent.DoesNotExist:
             return Response({'detail': 'Not found'}, status=404)
+
+        # Fallback for when the Paystack webhook hasn't landed yet: actively
+        # ask Paystack instead of just returning our possibly-stale local
+        # status. Webhook stays the primary, real-time path; this only
+        # covers a guest polling this endpoint while waiting.
+        if intent.gateway == PaymentIntent.Gateway.PAYSTACK and intent.status == PaymentIntent.Status.AUTHORIZING:
+            verification = paystack_client.verify_transaction(intent.reference)
+            if verification and verification.get('status') == 'success':
+                _record_paystack_payment_success(intent, verification.get('id') or intent.reference)
+                intent.refresh_from_db()
+            elif verification and verification.get('status') in ('failed', 'abandoned'):
+                intent.status = PaymentIntent.Status.FAILED
+                intent.save(update_fields=['status', 'updated_at'])
+
         return Response(PaymentIntentSerializer(intent).data)
 
 
@@ -241,24 +340,7 @@ class WebhookPaystackView(APIView):
             return Response({'detail': 'Intent not found'}, status=404)
 
         if status_str == 'success':
-            intent.status = PaymentIntent.Status.COMPLETED
-            intent.save(update_fields=['status', 'updated_at'])
-            payment, payment_created = Payment.objects.get_or_create(
-                booking=intent.booking,
-                provider_reference=str(provider_reference or reference),
-                defaults={
-                    'traveler': intent.traveler,
-                    'gateway': Payment.Gateway.PAYSTACK,
-                    'reference': generate_reference('PAY'),
-                    'amount': intent.amount,
-                    'currency': intent.currency,
-                    'status': Payment.Status.SUCCESS,
-                    'description': 'Paystack payment success',
-                },
-            )
-            _update_booking_payment_state(intent.booking)
-            if payment_created:
-                notify_host_about_payment_received(payment)
+            _record_paystack_payment_success(intent, provider_reference or reference)
             event.processed = True
             event.processing_notes = 'success_applied'
         else:
@@ -552,5 +634,6 @@ class SimulatePaymentSuccessView(APIView):
         _update_booking_payment_state(intent.booking)
         if payment_created:
             notify_host_about_payment_received(payment)
+            notify_guest_about_payment_received(payment)
 
         return Response({'ok': True})
