@@ -34,6 +34,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://msafiri_user:msafiri_password@localhost:5432/msafiri_space
       REDIS_URL: redis://localhost:6379/0
+      # Without this, DEBUG defaults to False (see settings.py), which turns on
+      # SECURE_SSL_REDIRECT -- every test request over plain HTTP then gets a
+      # 301 redirect instead of reaching the view, failing the whole suite.
+      DEBUG: 'True'
     defaults:
       run:
         working-directory: backend
