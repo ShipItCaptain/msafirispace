@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from apps.bookings.models import Booking
@@ -72,7 +73,18 @@ def test_payment_intent_creation_blocked_before_host_approval():
 
 
 @pytest.mark.django_db
+@override_settings(
+    MPESA_CONSUMER_KEY='test-consumer-key',
+    MPESA_CONSUMER_SECRET='test-consumer-secret',
+    MPESA_PASSKEY='test-passkey',
+)
 def test_payment_intent_creation_allowed_after_host_approval():
+    # pytest-django forces settings.DEBUG to False for the whole test run
+    # (see django_debug_mode in pytest.ini docs), which is also what
+    # CreatePaymentIntentView checks to decide whether to require real
+    # M-Pesa keys. Give it keys directly instead of relying on DEBUG --
+    # same pattern the Paystack webhook tests already use for
+    # PAYSTACK_SECRET_KEY.
     traveler, booking = _create_pending_booking(Booking.HostApprovalStatus.APPROVED)
 
     client = APIClient()

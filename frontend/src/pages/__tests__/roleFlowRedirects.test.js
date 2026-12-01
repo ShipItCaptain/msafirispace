@@ -53,7 +53,10 @@ describe('Homepage always shows the guest experience', () => {
       </MemoryRouter>
     );
 
-    await harness.waitForCondition(() => harness.container.textContent.includes('Stays across East Africa'));
+    // HomePage's old hero headline ("Stays across East Africa") was removed
+    // when it became a search-first hero with no headline -- wait for the
+    // search UI that replaced it instead.
+    await harness.waitForCondition(() => harness.container.querySelector('[aria-label="Search type"]'));
     expect(harness.container.querySelector('[data-testid="host-home-page"]')).toBeNull();
   });
 
@@ -72,7 +75,10 @@ describe('Homepage always shows the guest experience', () => {
       </MemoryRouter>
     );
 
-    await harness.waitForCondition(() => harness.container.textContent.includes('Stays across East Africa'));
+    // HomePage's old hero headline ("Stays across East Africa") was removed
+    // when it became a search-first hero with no headline -- wait for the
+    // search UI that replaced it instead.
+    await harness.waitForCondition(() => harness.container.querySelector('[aria-label="Search type"]'));
     expect(harness.container.querySelector('[data-testid="host-home-page"]')).toBeNull();
   });
 });

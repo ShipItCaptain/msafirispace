@@ -1,20 +1,28 @@
+import io
 from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from rest_framework.test import APIClient
 
 from apps.listings.models import Hotel, HotelAmenity
 
 
-PNG_1X1 = (
-    b"\x89PNG\r\n\x1a\n"
-    b"\x00\x00\x00\rIHDR"
-    b"\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
-    b"\x00\x00\x00\x0cIDATx\x9cc``\x00\x00\x00\x02\x00\x01\xe2!\xbc3"
-    b"\x00\x00\x00\x00IEND\xaeB`\x82"
-)
+def _make_png_1x1():
+    # Generated via Pillow rather than hand-written bytes -- the previous
+    # hardcoded constant had a corrupted IDAT checksum (bad CRC), which
+    # Pillow/DRF's ImageField rejects as "not an image or a corrupted
+    # image". Never caught locally because local dev always has the real
+    # sample JPEG below on disk (gitignored); CI's fresh checkout doesn't,
+    # so CI was the only place this fallback ever actually ran.
+    buffer = io.BytesIO()
+    Image.new("RGB", (1, 1), color=(200, 30, 30)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+PNG_1X1 = _make_png_1x1()
 
 
 def load_sample_image():
