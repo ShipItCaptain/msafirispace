@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FunnelIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
 export const DiscoveryStickyBar = ({
@@ -10,61 +10,89 @@ export const DiscoveryStickyBar = ({
   onOpenFilters,
   onClear,
   showClear = false,
-}) => (
-  <div className="sticky top-14 lg:top-20 z-30 bg-white/95 backdrop-blur border-b border-gray-200">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-3">
-      <div className="flex items-center gap-2 lg:gap-0 lg:divide-x lg:divide-gray-200 border border-gray-300 bg-white rounded-full lg:rounded-none">
-        <label className="flex-1 min-w-0 flex items-center gap-2 px-3.5 py-2 lg:py-2.5">
-          <MagnifyingGlassIcon className="w-4 h-4 text-gray-500 flex-shrink-0" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <span className="hidden lg:block text-[10px] font-semibold uppercase tracking-wide text-gray-500">Where</span>
-            <input
-              type="search"
-              value={where}
-              onChange={(event) => onWhereChange(event.target.value)}
-              placeholder={wherePlaceholder}
-              aria-label="Where"
-              className="w-full text-sm text-gray-900 placeholder:text-gray-500 border-0 p-0 focus:ring-0 bg-transparent"
-            />
+}) => {
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  return (
+    <div className="sticky top-14 lg:top-20 z-30 bg-white/95 backdrop-blur border-b border-gray-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 lg:py-3">
+        {isSearchOpen ? (
+          <div className="flex items-center gap-2 lg:gap-0 lg:divide-x lg:divide-gray-200 border border-gray-300 bg-white rounded-full lg:rounded-none">
+            <label className="flex-1 min-w-0 flex items-center gap-2 px-3.5 py-2 lg:py-2.5">
+              <MagnifyingGlassIcon className="w-4 h-4 text-gray-500 flex-shrink-0" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <span className="hidden lg:block text-[10px] font-semibold uppercase tracking-wide text-gray-500">Where</span>
+                <input
+                  type="search"
+                  autoFocus
+                  value={where}
+                  onChange={(event) => onWhereChange(event.target.value)}
+                  placeholder={wherePlaceholder}
+                  aria-label="Where"
+                  className="w-full text-sm text-gray-900 placeholder:text-gray-500 border-0 p-0 focus:ring-0 bg-transparent"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onWhereChange('');
+                  setIsSearchOpen(false);
+                }}
+                className="p-1 text-gray-400 hover:text-gray-600 flex-shrink-0"
+                aria-label="Close search"
+              >
+                <XMarkIcon className="w-4 h-4" />
+              </button>
+            </label>
+
+            {/* Secondary fields (city/dates/guests): inline on desktop, tucked into the Filters sheet on mobile to keep the bar thin */}
+            <div className="hidden lg:contents">{children}</div>
+
+            <div className="flex items-center gap-1.5 lg:gap-2 pr-1.5 lg:pr-3 lg:px-3 lg:py-0">
+              <button
+                type="button"
+                onClick={onOpenFilters}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 lg:py-2 text-sm font-medium border rounded-full lg:rounded-none ${
+                  filterCount > 0
+                    ? 'border-red-600 bg-red-50 text-red-700'
+                    : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+                aria-label={`Filters${filterCount ? `, ${filterCount} active` : ''}`}
+              >
+                <FunnelIcon className="w-4 h-4" />
+                Filters
+                {filterCount > 0 && (
+                  <span className="min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                    {filterCount}
+                  </span>
+                )}
+              </button>
+              {showClear && (
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="text-sm font-medium text-gray-500 hover:text-gray-800 px-1"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
-        </label>
-
-        {/* Secondary fields (city/dates/guests): inline on desktop, tucked into the Filters sheet on mobile to keep the bar thin */}
-        <div className="hidden lg:contents">{children}</div>
-
-        <div className="flex items-center gap-1.5 lg:gap-2 pr-1.5 lg:pr-3 lg:px-3 lg:py-0">
+        ) : (
           <button
             type="button"
-            onClick={onOpenFilters}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 lg:py-2 text-sm font-medium border rounded-full lg:rounded-none ${
-              filterCount > 0
-                ? 'border-red-600 bg-red-50 text-red-700'
-                : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-            }`}
-            aria-label={`Filters${filterCount ? `, ${filterCount} active` : ''}`}
+            onClick={() => setIsSearchOpen(true)}
+            aria-label="Open search"
+            className="flex items-center gap-2 h-10 px-4 border border-red-600 rounded-full text-white bg-red-600 hover:bg-red-700 transition-colors"
           >
-            <FunnelIcon className="w-4 h-4" />
-            Filters
-            {filterCount > 0 && (
-              <span className="min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-semibold flex items-center justify-center">
-                {filterCount}
-              </span>
-            )}
+            <MagnifyingGlassIcon className="w-4 h-4" aria-hidden />
+            <span className="text-sm font-semibold">Search</span>
           </button>
-          {showClear && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="text-sm font-medium text-gray-500 hover:text-gray-800 px-1"
-            >
-              Clear
-            </button>
-          )}
-        </div>
+        )}
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const DiscoveryBarField = ({ label, className = '', children }) => (
   <label className={`flex-1 min-w-0 flex flex-col justify-center px-3 py-2.5 ${className}`}>

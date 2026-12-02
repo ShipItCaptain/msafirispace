@@ -16,6 +16,7 @@ import {
   Squares2X2Icon,
   Bars3Icon,
   ClockIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
 
 const FALLBACK_IMAGE =
@@ -41,6 +42,7 @@ const BnBHostManagementPage = () => {
   const [bnbBookings, setBnbBookings] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState('all');
   const [sortBy, setSortBy] = useState('created_at');
   const [viewMode, setViewMode] = useState('grid');
@@ -282,17 +284,43 @@ const BnBHostManagementPage = () => {
             {listings.length > 0 && (
               <div className="bg-white border border-gray-200 p-4 mb-6">
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                  <div className="relative flex-1">
-                    <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden />
-                    <input
-                      type="search"
-                      placeholder="Search by title or city…"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      aria-label="Search listings"
-                      className="w-full pl-9 pr-3 py-2 border border-gray-300 text-sm focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    />
-                  </div>
+                  {isSearchOpen ? (
+                    <div className="relative flex-1">
+                      <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden />
+                      <input
+                        type="search"
+                        autoFocus
+                        placeholder="Search by title or city…"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        onBlur={() => {
+                          if (!searchTerm) setIsSearchOpen(false);
+                        }}
+                        aria-label="Search listings"
+                        className="w-full pl-9 pr-9 py-2 border border-gray-300 text-sm focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchTerm('');
+                          setIsSearchOpen(false);
+                        }}
+                        aria-label="Close search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
+                      >
+                        <XMarkIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsSearchOpen(true)}
+                      aria-label="Open search"
+                      className="p-2 border border-gray-300 text-gray-500 hover:text-gray-700"
+                    >
+                      <MagnifyingGlassIcon className="w-5 h-5" />
+                    </button>
+                  )}
                   <select
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
