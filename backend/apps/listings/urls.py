@@ -40,6 +40,11 @@ urlpatterns = [
     path('bnb/', views.BnBListingListCreateView.as_view(), name='bnb-list-create'),
     path('bnb/my-listings/', views.MyBnBListingsView.as_view(), name='my-bnb-listings'),
     path('bnb/<int:pk>/', views.BnBListingDetailView.as_view(), name='bnb-detail'),
+    path(
+        'bnb/<int:pk>/apply-cancellation-policy-to-all/',
+        views.apply_cancellation_policy_to_all_listings,
+        name='bnb-apply-cancellation-policy-to-all',
+    ),
     path('bnb/<int:bnb_id>/images/', views.BnBImageListCreateView.as_view(), name='bnb-image-list-create'),
     path('bnb/<int:bnb_id>/images/<int:pk>/', views.BnBImageDetailView.as_view(), name='bnb-image-detail'),
     path('bnb/<int:bnb_id>/availability/', views.BnBAvailabilityListCreateView.as_view(), name='bnb-availability-list-create'),

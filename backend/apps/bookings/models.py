@@ -90,6 +90,29 @@ class Booking(models.Model):
     # isn't a charge.
     deposit_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
 
+    # Cancellation policy snapshot (BnB bookings only; null for hotel
+    # bookings, which don't have a policy yet). Copied from BnBListing at
+    # booking time for the same reason as the pricing snapshot above -- a
+    # host editing their listing's policy later must never change the terms
+    # a guest already booked under.
+    cancellation_policy = models.CharField(max_length=20, blank=True, default='')
+    cancellation_cutoff_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    cancellation_second_cutoff_days = models.PositiveSmallIntegerField(null=True, blank=True)
+    cancellation_refund_percentage = models.PositiveSmallIntegerField(null=True, blank=True)
+    cancellation_second_refund_percentage = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class RefundStatus(models.TextChoices):
+        NONE = 'none', 'No refund due'
+        PENDING = 'pending', 'Refund pending'
+        SUCCESS = 'success', 'Refunded'
+        FAILED = 'failed', 'Refund failed'
+
+    refund_percentage = models.PositiveSmallIntegerField(null=True, blank=True)
+    refund_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    refund_status = models.CharField(max_length=20, choices=RefundStatus.choices, default=RefundStatus.NONE)
+    refund_reference = models.CharField(max_length=150, blank=True, default='')
+    refunded_at = models.DateTimeField(null=True, blank=True)
+
     # Status
     status = models.CharField(max_length=20, choices=BookingStatus.choices, default=BookingStatus.PENDING)
     payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.PAY_AT_PREMISES)

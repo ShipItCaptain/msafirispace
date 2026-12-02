@@ -422,7 +422,21 @@ class BnBHostProfile(models.Model):
     # Property management
     property_count = models.PositiveIntegerField(default=0)
     max_properties = models.PositiveIntegerField(default=5)
-    
+
+    # Default cancellation policy applied to new listings this host creates,
+    # and the source values for the "apply to all my listings" bulk action.
+    # Editing this does NOT retroactively change existing listings or
+    # bookings -- it only pre-fills the create-listing form going forward.
+    default_cancellation_policy = models.CharField(
+        max_length=20, choices=[
+            ('easy_stay', 'Easy Stay'), ('fair_stay', 'Fair Stay'), ('fixed_stay', 'Fixed Stay'),
+        ], default='fair_stay'
+    )
+    default_cancellation_cutoff_days = models.PositiveSmallIntegerField(default=5)
+    default_cancellation_second_cutoff_days = models.PositiveSmallIntegerField(null=True, blank=True, default=1)
+    default_cancellation_refund_percentage = models.PositiveSmallIntegerField(default=100)
+    default_cancellation_second_refund_percentage = models.PositiveSmallIntegerField(null=True, blank=True, default=50)
+
     # BnB-specific fields
     home_sharing_license = models.CharField(max_length=100, blank=True)
     insurance_document = models.FileField(

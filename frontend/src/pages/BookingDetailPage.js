@@ -78,6 +78,8 @@ const BookingDetailPage = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [cancellationPreview, setCancellationPreview] = useState(null);
+  const [loadingCancellationPreview, setLoadingCancellationPreview] = useState(false);
   const [isSavingPaymentChoice, setIsSavingPaymentChoice] = useState(false);
   const [isCompletingReservation, setIsCompletingReservation] = useState(false);
   const [successState, setSuccessState] = useState(null);
@@ -276,6 +278,20 @@ const BookingDetailPage = () => {
       setBooking(refreshed);
     } catch (_) {
       // ignore
+    }
+  };
+
+  const openCancelModal = async () => {
+    setShowCancelModal(true);
+    setCancellationPreview(null);
+    setLoadingCancellationPreview(true);
+    try {
+      const preview = await bookingsAPI.getCancellationPreview(booking.id);
+      setCancellationPreview(preview);
+    } catch (_) {
+      // No policy to preview (e.g. hotel booking) -- fall back to the generic copy.
+    } finally {
+      setLoadingCancellationPreview(false);
     }
   };
 
@@ -974,7 +990,7 @@ const BookingDetailPage = () => {
             {canCancel && (
               <button
                 type="button"
-                onClick={() => setShowCancelModal(true)}
+                onClick={openCancelModal}
                 className="w-full border border-gray-300 text-gray-700 py-2.5 px-4 font-medium hover:bg-gray-50"
               >
                 Cancel request
@@ -1036,10 +1052,29 @@ const BookingDetailPage = () => {
         <div className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white p-6 shadow-xl">
             <h3 className="text-xl font-bold text-gray-900 mb-2">Cancel request?</h3>
-            <p className="text-sm text-gray-600 mb-6">
-              This will cancel your reservation request. If payment was made, refund handling follows your
-              booking policy.
-            </p>
+
+            {loadingCancellationPreview ? (
+              <p className="text-sm text-gray-500 mb-6">Checking your refund…</p>
+            ) : cancellationPreview ? (
+              <div className="mb-6">
+                {cancellationPreview.policy_description && (
+                  <p className="text-sm text-gray-600 mb-3">{cancellationPreview.policy_description}</p>
+                )}
+                <div className="bg-gray-50 border border-gray-200 px-4 py-3">
+                  <p className="text-sm text-gray-600">You'll get back</p>
+                  <p className="text-lg font-bold text-gray-900">
+                    {formatMoney(cancellationPreview.currency, cancellationPreview.refund_amount)}
+                    <span className="text-sm font-normal text-gray-500"> ({cancellationPreview.refund_percentage}% refund)</span>
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-600 mb-6">
+                This will cancel your reservation request. If payment was made, refund handling follows your
+                booking policy.
+              </p>
+            )}
+
             <div className="flex gap-3">
               <button
                 type="button"

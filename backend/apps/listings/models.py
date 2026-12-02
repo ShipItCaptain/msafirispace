@@ -14,6 +14,52 @@ from msafiri.validators import (
 User = get_user_model()
 
 
+def compute_cancellation_refund_percentage(
+    policy, cutoff_days, second_cutoff_days, refund_percentage, second_refund_percentage, hours_before_checkin
+):
+    """
+    Pure refund-percentage calculation shared by BnBListing (for showing a
+    guest the policy before they book) and Booking (for the snapshot taken
+    at booking time, which is what cancellations actually get refunded
+    against -- never the listing's current, possibly since-edited, values).
+    The tier only fixes the *shape* (how many cutoffs); the percentage at
+    each cutoff is host-set.
+    """
+    full_window_hours = (cutoff_days or 0) * 24
+    if policy in ('easy_stay', 'fixed_stay'):
+        return refund_percentage if hours_before_checkin >= full_window_hours else 0
+    # fair_stay
+    partial_window_hours = (second_cutoff_days or 0) * 24
+    if hours_before_checkin >= full_window_hours:
+        return refund_percentage
+    if hours_before_checkin >= partial_window_hours:
+        return second_refund_percentage
+    return 0
+
+
+def cancellation_policy_description(policy, cutoff_days, second_cutoff_days, refund_percentage, second_refund_percentage):
+    """Human-readable summary of a cancellation policy, for guests and hosts."""
+    if not policy or not cutoff_days or refund_percentage is None:
+        return ''
+    if policy == 'fair_stay' and (not second_cutoff_days or second_refund_percentage is None):
+        return ''
+    if policy == 'easy_stay':
+        return (
+            f"Easy Stay — {refund_percentage}% refund if cancelled {cutoff_days}+ day(s) before check-in, "
+            f"no refund after."
+        )
+    if policy == 'fixed_stay':
+        return (
+            f"Fixed Stay — {refund_percentage}% refund if cancelled {cutoff_days}+ day(s) before check-in, "
+            f"no refund after."
+        )
+    return (
+        f"Fair Stay — {refund_percentage}% refund if cancelled {cutoff_days}+ day(s) before check-in, "
+        f"{second_refund_percentage}% refund if cancelled {second_cutoff_days}–{max(cutoff_days - 1, second_cutoff_days)} day(s) before, "
+        f"no refund within {second_cutoff_days} day(s)."
+    )
+
+
 class Hotel(models.Model):
     """
     Hotel model for Msafiri Space marketplace
@@ -130,7 +176,12 @@ class BnBListing(models.Model):
         TOWNHOUSE = 'townhouse', 'Townhouse'
         CABIN = 'cabin', 'Cabin'
         OTHER = 'other', 'Other'
-    
+
+    class CancellationPolicy(models.TextChoices):
+        EASY_STAY = 'easy_stay', 'Easy Stay'
+        FAIR_STAY = 'fair_stay', 'Fair Stay'
+        FIXED_STAY = 'fixed_stay', 'Fixed Stay'
+
     host = models.ForeignKey(User, on_delete=models.CASCADE, related_name='bnb_listings')
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -168,7 +219,37 @@ class BnBListing(models.Model):
     check_out_time = models.TimeField(default='11:00:00')
     minimum_nights = models.PositiveIntegerField(default=1)
     maximum_nights = models.PositiveIntegerField(default=30)
-    
+
+    # Cancellation policy. The tier only fixes the *shape* -- Easy/Fixed Stay
+    # are one cutoff, Fair Stay is two -- the day cutoff(s) AND the refund
+    # percentage(s) at each cutoff are all host-set (bounded to sane ranges
+    # by the validators below). cancellation_second_cutoff_days/
+    # cancellation_second_refund_percentage only apply to FAIR_STAY and must
+    # be smaller than the first cutoff/percentage; see clean().
+    cancellation_policy = models.CharField(
+        max_length=20, choices=CancellationPolicy.choices, default=CancellationPolicy.FAIR_STAY
+    )
+    cancellation_cutoff_days = models.PositiveSmallIntegerField(
+        default=5,
+        validators=[MinValueValidator(1), MaxValueValidator(30)],
+        help_text="Days before check-in a cancellation must happen to get the tier's best refund",
+    )
+    cancellation_second_cutoff_days = models.PositiveSmallIntegerField(
+        null=True, blank=True, default=1,
+        validators=[MinValueValidator(1), MaxValueValidator(30)],
+        help_text="Fair Stay only: days before check-in the second refund window starts (must be less than cancellation_cutoff_days)",
+    )
+    cancellation_refund_percentage = models.PositiveSmallIntegerField(
+        default=100,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text="Refund % if cancelled by cancellation_cutoff_days before check-in",
+    )
+    cancellation_second_refund_percentage = models.PositiveSmallIntegerField(
+        null=True, blank=True, default=50,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text="Fair Stay only: refund % in the second window (must be less than cancellation_refund_percentage)",
+    )
+
     # Amenities (stored as JSON array)
     amenities = models.JSONField(default=list, help_text="List of amenity names")
     
@@ -240,12 +321,38 @@ class BnBListing(models.Model):
     def __str__(self) -> str:
         return f"{self.title} - {self.city}, {self.country}"
 
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.cancellation_policy == self.CancellationPolicy.FAIR_STAY:
+            if not self.cancellation_second_cutoff_days or self.cancellation_second_refund_percentage is None:
+                raise ValidationError({
+                    'cancellation_second_cutoff_days': 'Fair Stay requires a second cutoff and refund percentage.'
+                })
+            if self.cancellation_second_cutoff_days >= self.cancellation_cutoff_days:
+                raise ValidationError({
+                    'cancellation_second_cutoff_days': 'Must be fewer days than the first cutoff.'
+                })
+            if self.cancellation_second_refund_percentage >= self.cancellation_refund_percentage:
+                raise ValidationError({
+                    'cancellation_second_refund_percentage': 'Must be a smaller refund than the first cutoff.'
+                })
+        elif self.cancellation_second_cutoff_days or self.cancellation_second_refund_percentage is not None:
+            raise ValidationError({
+                'cancellation_second_cutoff_days': 'Only used by Fair Stay.'
+            })
+
     def save(self, *args, **kwargs):
         for field_name in ('owner_permit', 'company_permit'):
             field_file = getattr(self, field_name)
             if field_file and not field_file._committed:
                 encrypt_field_file(field_file)
         super().save(*args, **kwargs)
+
+    def cancellation_policy_description(self):
+        return cancellation_policy_description(
+            self.cancellation_policy, self.cancellation_cutoff_days, self.cancellation_second_cutoff_days,
+            self.cancellation_refund_percentage, self.cancellation_second_refund_percentage,
+        )
 
     @property
     def full_address(self):

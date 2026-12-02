@@ -328,6 +328,7 @@ class BnBListingSerializer(serializers.ModelSerializer):
     images = BnBImageSerializer(many=True, read_only=True)
     full_address = serializers.ReadOnlyField()
     primary_image = serializers.SerializerMethodField()
+    cancellation_policy_description = serializers.SerializerMethodField()
 
     class Meta:
         model = BnBListing
@@ -339,6 +340,9 @@ class BnBListingSerializer(serializers.ModelSerializer):
             'bedrooms', 'bathrooms', 'beds', 'max_guests',
             'square_footage', 'year_built',
             'check_in_time', 'check_out_time', 'minimum_nights', 'maximum_nights',
+            'cancellation_policy', 'cancellation_cutoff_days', 'cancellation_second_cutoff_days',
+            'cancellation_refund_percentage', 'cancellation_second_refund_percentage',
+            'cancellation_policy_description',
             'amenities', 'house_rules',
             'smoking_allowed', 'pets_allowed', 'parties_allowed', 'children_allowed',
             'highlights', 'nearby_attractions', 'transportation', 'special_instructions',
@@ -351,7 +355,10 @@ class BnBListingSerializer(serializers.ModelSerializer):
             'images', 'primary_image',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'host', 'created_at', 'updated_at', 'full_address', 'primary_image']
+        read_only_fields = [
+            'id', 'host', 'created_at', 'updated_at', 'full_address', 'primary_image',
+            'cancellation_policy_description',
+        ]
         # Government ID numbers, tax PINs, and scanned permit documents are
         # submitted once by the host for platform compliance/verification --
         # this endpoint's GET is public (IsAuthenticatedOrReadOnly), so these
@@ -375,6 +382,39 @@ class BnBListingSerializer(serializers.ModelSerializer):
         if images:
             return _absolute_media_url(self.context, images[0].image.url)
         return None
+
+    def get_cancellation_policy_description(self, obj):
+        return obj.cancellation_policy_description()
+
+    def validate(self, attrs):
+        def current(field):
+            return attrs.get(field, getattr(self.instance, field, None))
+
+        policy = current('cancellation_policy')
+        cutoff = current('cancellation_cutoff_days')
+        second_cutoff = current('cancellation_second_cutoff_days')
+        refund_pct = current('cancellation_refund_percentage')
+        second_refund_pct = current('cancellation_second_refund_percentage')
+
+        if policy == BnBListing.CancellationPolicy.FAIR_STAY:
+            if not second_cutoff or second_refund_pct is None:
+                raise serializers.ValidationError({
+                    'cancellation_second_cutoff_days': 'Fair Stay requires a second cutoff and refund percentage.'
+                })
+            if cutoff and second_cutoff >= cutoff:
+                raise serializers.ValidationError({
+                    'cancellation_second_cutoff_days': 'Must be fewer days than the first cutoff.'
+                })
+            if refund_pct is not None and second_refund_pct >= refund_pct:
+                raise serializers.ValidationError({
+                    'cancellation_second_refund_percentage': 'Must be a smaller refund than the first cutoff.'
+                })
+        else:
+            if second_cutoff:
+                raise serializers.ValidationError({'cancellation_second_cutoff_days': 'Only used by Fair Stay.'})
+            if second_refund_pct is not None:
+                raise serializers.ValidationError({'cancellation_second_refund_percentage': 'Only used by Fair Stay.'})
+        return attrs
 
     def update(self, instance, validated_data):
         # owner_id_number/owner_kra_pin/company_kra_pin are write_only, so

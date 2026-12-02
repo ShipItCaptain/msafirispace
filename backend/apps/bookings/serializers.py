@@ -68,13 +68,20 @@ class BookingSerializer(serializers.ModelSerializer):
             'cleaning_fee', 'total_amount', 'deposit_amount', 'status', 'host_approval_status',
             'calendar_verified', 'hold_expires_at', 'is_hold_expired',
             'payment_method', 'payment_status', 'guest_full_name', 'guest_email',
-            'guest_phone', 'created_at', 'updated_at'
+            'guest_phone',
+            'cancellation_policy', 'cancellation_cutoff_days', 'cancellation_second_cutoff_days',
+            'cancellation_refund_percentage', 'cancellation_second_refund_percentage',
+            'refund_percentage', 'refund_amount', 'refund_status', 'refund_reference', 'refunded_at',
+            'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'traveler', 'hotel', 'nightly_price', 'currency', 'total_nights',
             'cleaning_fee', 'total_amount', 'deposit_amount', 'status', 'host_approval_status',
             'calendar_verified', 'hold_expires_at',
-            'payment_status', 'created_at', 'updated_at'
+            'payment_status', 'created_at', 'updated_at',
+            'cancellation_policy', 'cancellation_cutoff_days', 'cancellation_second_cutoff_days',
+            'cancellation_refund_percentage', 'cancellation_second_refund_percentage',
+            'refund_percentage', 'refund_amount', 'refund_status', 'refund_reference', 'refunded_at',
         ]
 
     def validate(self, attrs):
@@ -313,6 +320,11 @@ class BookingSerializer(serializers.ModelSerializer):
                 validated_data['cleaning_fee'] = bnb_listing.cleaning_fee
             if 'deposit_amount' not in validated_data:
                 validated_data['deposit_amount'] = bnb_listing.security_deposit
+            validated_data['cancellation_policy'] = bnb_listing.cancellation_policy
+            validated_data['cancellation_cutoff_days'] = bnb_listing.cancellation_cutoff_days
+            validated_data['cancellation_second_cutoff_days'] = bnb_listing.cancellation_second_cutoff_days
+            validated_data['cancellation_refund_percentage'] = bnb_listing.cancellation_refund_percentage
+            validated_data['cancellation_second_refund_percentage'] = bnb_listing.cancellation_second_refund_percentage
             calendar_verified = bool(bnb_calendar_verified)
         else:
             calendar_verified = True
@@ -373,6 +385,7 @@ class BookingListSerializer(serializers.ModelSerializer):
             'id', 'check_in', 'check_out', 'total_nights', 'cleaning_fee', 'total_amount',
             'currency', 'status', 'host_approval_status', 'calendar_verified',
             'hold_expires_at', 'is_hold_expired', 'payment_status',
+            'refund_status', 'refund_amount',
             'room_type', 'bnb_listing', 'booking_type', 'items', 'created_at'
         ]
 
@@ -424,6 +437,7 @@ class HostBookingListSerializer(serializers.ModelSerializer):
             'id', 'check_in', 'check_out', 'total_nights', 'cleaning_fee', 'total_amount', 'currency',
             'status', 'host_approval_status', 'calendar_verified', 'hold_expires_at',
             'is_hold_expired', 'payment_status', 'payment_method',
+            'refund_status', 'refund_amount',
             'created_at', 'updated_at',
             'traveler_name', 'traveler_email', 'traveler_avatar',
             'guest_full_name', 'guest_email', 'guest_phone',

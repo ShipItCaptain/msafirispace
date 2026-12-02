@@ -593,6 +593,16 @@ const BnBDetailPage = () => {
               </>
             )}
 
+            {listing.cancellation_policy_description && (
+              <>
+                <SectionDivider />
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32 }}>
+                  <h2 className="text-xl font-bold text-gray-900 mb-3">Cancellation Policy</h2>
+                  <p className="text-sm text-gray-700">{listing.cancellation_policy_description}</p>
+                </motion.div>
+              </>
+            )}
+
             <SectionDivider />
 
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>

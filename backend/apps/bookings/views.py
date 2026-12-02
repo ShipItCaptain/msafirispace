@@ -2,10 +2,12 @@
 Views for bookings app
 """
 from datetime import datetime
+from decimal import Decimal
 import logging
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.conf import settings
 from django.core.mail import send_mail
+from django.utils import timezone
 
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
@@ -20,9 +22,41 @@ from .serializers import (
     HostBookingListSerializer,
     MultiRoomBookingSerializer,
 )
+from apps.listings.models import compute_cancellation_refund_percentage, cancellation_policy_description
 from apps.notifications.models import Notification
+from apps.payments.models import Payment
+from apps.payments import paystack_client
 
 logger = logging.getLogger(__name__)
+
+
+def _compute_cancellation_refund(booking: Booking):
+    """
+    Shared by the cancellation-preview endpoint and cancel_booking itself, so
+    a guest previewing their refund sees exactly the number they'll actually
+    get. Returns (hours_before_checkin, refund_percentage, paid_amount,
+    refund_amount) -- None, 0, Decimal('0'), Decimal('0') for a booking with
+    no cancellation policy (hotel bookings; not in scope yet).
+    """
+    if not booking.bnb_listing_id or not booking.cancellation_policy:
+        return None, 0, Decimal('0'), Decimal('0')
+
+    checkin_dt = datetime.combine(booking.check_in, booking.bnb_listing.check_in_time)
+    if timezone.is_naive(checkin_dt):
+        checkin_dt = timezone.make_aware(checkin_dt)
+    hours_before = (checkin_dt - timezone.now()).total_seconds() / 3600
+
+    pct = compute_cancellation_refund_percentage(
+        booking.cancellation_policy, booking.cancellation_cutoff_days,
+        booking.cancellation_second_cutoff_days, booking.cancellation_refund_percentage,
+        booking.cancellation_second_refund_percentage, hours_before,
+    )
+
+    paid_amount = Payment.objects.filter(
+        booking=booking, status=Payment.Status.SUCCESS
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    refund_amount = (paid_amount * pct / Decimal(100)).quantize(Decimal('0.01'))
+    return hours_before, pct, paid_amount, refund_amount
 
 
 def notify_host_about_booking(booking: Booking):
@@ -460,23 +494,81 @@ def confirm_pay_at_premises(request, pk):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def cancellation_preview(request, pk):
+    """Show a guest exactly what cancelling now would refund, before they confirm."""
+    try:
+        booking = Booking.objects.select_related('bnb_listing').get(pk=pk, traveler=request.user)
+    except Booking.DoesNotExist:
+        return Response({'detail': 'Booking not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    if booking.status in (Booking.BookingStatus.CANCELLED, Booking.BookingStatus.COMPLETED):
+        return Response({'detail': f'Booking is already {booking.status}'}, status=status.HTTP_400_BAD_REQUEST)
+
+    hours_before, pct, paid_amount, refund_amount = _compute_cancellation_refund(booking)
+    policy_description = (
+        cancellation_policy_description(
+            booking.cancellation_policy, booking.cancellation_cutoff_days, booking.cancellation_second_cutoff_days,
+            booking.cancellation_refund_percentage, booking.cancellation_second_refund_percentage,
+        )
+        if booking.cancellation_policy else ''
+    )
+
+    return Response({
+        'cancellation_policy': booking.cancellation_policy,
+        'policy_description': policy_description,
+        'hours_before_checkin': round(hours_before, 1) if hours_before is not None else None,
+        'refund_percentage': pct,
+        'paid_amount': paid_amount,
+        'refund_amount': refund_amount,
+        'currency': booking.currency,
+    })
+
+
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 def cancel_booking(request, pk):
-    """Cancel a booking"""
+    """Cancel a booking, refunding the guest per the listing's cancellation policy snapshot."""
     try:
-        booking = Booking.objects.get(pk=pk, traveler=request.user)
+        booking = Booking.objects.select_related('bnb_listing').get(pk=pk, traveler=request.user)
     except Booking.DoesNotExist:
         return Response({'detail': 'Booking not found'}, status=status.HTTP_404_NOT_FOUND)
-    
+
     if booking.status == Booking.BookingStatus.CANCELLED:
         return Response({'detail': 'Booking is already cancelled'}, status=status.HTTP_400_BAD_REQUEST)
-    
+
     if booking.status == Booking.BookingStatus.COMPLETED:
         return Response({'detail': 'Cannot cancel a completed booking'}, status=status.HTTP_400_BAD_REQUEST)
-    
+
+    if booking.bnb_listing_id and booking.cancellation_policy:
+        _, pct, paid_amount, refund_amount = _compute_cancellation_refund(booking)
+        booking.refund_percentage = pct
+        booking.refund_amount = refund_amount
+
+        if refund_amount <= 0:
+            booking.refund_status = Booking.RefundStatus.NONE
+        else:
+            payment = Payment.objects.filter(
+                booking=booking, status=Payment.Status.SUCCESS
+            ).order_by('-created_at').first()
+            result = paystack_client.refund_transaction(payment.provider_reference, amount=refund_amount) if payment else None
+            if result:
+                booking.refund_status = Booking.RefundStatus.SUCCESS
+                booking.refund_reference = str(result.get('id', ''))
+                booking.refunded_at = timezone.now()
+                if pct == 100:
+                    payment.status = Payment.Status.REFUNDED
+                    payment.save(update_fields=['status', 'updated_at'])
+            else:
+                booking.refund_status = Booking.RefundStatus.FAILED
+                logger.error(
+                    'Paystack refund failed for booking %s (payment %s, amount %s)',
+                    booking.id, payment.id if payment else None, refund_amount,
+                )
+
     booking.status = Booking.BookingStatus.CANCELLED
     booking.save()
-    
+
     serializer = BookingDetailSerializer(booking)
     return Response(serializer.data, status=status.HTTP_200_OK)

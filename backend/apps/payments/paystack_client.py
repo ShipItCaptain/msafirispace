@@ -131,6 +131,38 @@ def resolve_account(account_number: str, bank_code: str):
         return None
 
 
+def refund_transaction(reference: str, amount=None):
+    """
+    Calls Paystack's Refund API for a previously successful transaction.
+    `amount` is in the transaction's major currency unit (e.g. KES, not
+    cents); omit it for a full refund of the original charge. Returns the
+    response dict's 'data' on success, or None if unconfigured or the
+    request failed -- the caller is responsible for recording the failure
+    and letting a human retry, this never raises.
+    """
+    if not is_configured():
+        return None
+    try:
+        payload_data = {'transaction': reference}
+        if amount is not None:
+            payload_data['amount'] = int(amount * 100)
+        response = requests.post(
+            f'{BASE_URL}/refund',
+            json=payload_data,
+            headers={'Authorization': f'Bearer {settings.PAYSTACK_SECRET_KEY}'},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not payload.get('status'):
+            logger.warning('Paystack refund_transaction returned status=false: %s', payload.get('message'))
+            return None
+        return payload.get('data')
+    except requests.RequestException:
+        logger.exception('Paystack refund_transaction request failed for reference %s', reference)
+        return None
+
+
 def create_subaccount(business_name: str, bank_code: str, account_number: str, percentage_charge):
     """
     Creates a Paystack Subaccount so a host's share of future split payments

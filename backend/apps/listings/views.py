@@ -13,6 +13,7 @@ from rest_framework.pagination import PageNumberPagination
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import cache_page
 from django.utils.decorators import method_decorator
+from apps.users.models import BnBHostProfile
 
 # TTL for publicly cached, unpersonalized listing search/detail responses.
 LISTING_CACHE_SECONDS = 90
@@ -568,6 +569,42 @@ class BnBListingDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save()
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def apply_cancellation_policy_to_all_listings(request, pk):
+    """
+    Copies one listing's cancellation policy to every other BnB listing this
+    host owns, and saves it as their default for future new listings. A
+    one-time copy, not a live link -- editing one listing afterward doesn't
+    pull the others along, same as a host editing any other per-listing field.
+    """
+    try:
+        source = BnBListing.objects.get(pk=pk, host=request.user)
+    except BnBListing.DoesNotExist:
+        return Response({'detail': 'Listing not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    updated = BnBListing.objects.filter(host=request.user).exclude(pk=pk).update(
+        cancellation_policy=source.cancellation_policy,
+        cancellation_cutoff_days=source.cancellation_cutoff_days,
+        cancellation_second_cutoff_days=source.cancellation_second_cutoff_days,
+        cancellation_refund_percentage=source.cancellation_refund_percentage,
+        cancellation_second_refund_percentage=source.cancellation_second_refund_percentage,
+    )
+
+    profile, _ = BnBHostProfile.objects.get_or_create(user=request.user)
+    profile.default_cancellation_policy = source.cancellation_policy
+    profile.default_cancellation_cutoff_days = source.cancellation_cutoff_days
+    profile.default_cancellation_second_cutoff_days = source.cancellation_second_cutoff_days
+    profile.default_cancellation_refund_percentage = source.cancellation_refund_percentage
+    profile.default_cancellation_second_refund_percentage = source.cancellation_second_refund_percentage
+    profile.save(update_fields=[
+        'default_cancellation_policy', 'default_cancellation_cutoff_days', 'default_cancellation_second_cutoff_days',
+        'default_cancellation_refund_percentage', 'default_cancellation_second_refund_percentage',
+    ])
+
+    return Response({'updated_listings': updated})
 
 
 class BnBImageListCreateView(generics.ListCreateAPIView):

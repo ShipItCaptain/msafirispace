@@ -548,6 +548,12 @@ export const bnbAPI = {
     const response = await api.delete(`/listings/bnb/${id}/`);
     return response.data;
   },
+  // Copies this listing's cancellation policy to the host's other BnB listings
+  // and saves it as their default for new listings.
+  applyCancellationPolicyToAll: async (id) => {
+    const response = await api.post(`/listings/bnb/${id}/apply-cancellation-policy-to-all/`);
+    return response.data;
+  },
   // Image management
   getImages: async (bnbId) => {
     const response = await api.get(`/listings/bnb/${bnbId}/images/`);
@@ -673,6 +679,12 @@ export const bookingsAPI = {
   // Cancel booking
   cancelBooking: async (id) => {
     const response = await api.post(`/bookings/${id}/cancel/`);
+    return response.data;
+  },
+
+  // Shows the refund a guest would get if they cancelled right now
+  getCancellationPreview: async (id) => {
+    const response = await api.get(`/bookings/${id}/cancellation-preview/`);
     return response.data;
   },
 

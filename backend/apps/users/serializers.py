@@ -338,6 +338,9 @@ class BnBHostProfileSerializer(serializers.ModelSerializer):
         fields = [
             'property_count', 'max_properties', 'home_sharing_license', 'insurance_document',
             'property_management_style', 'guest_interaction_level',
+            'default_cancellation_policy', 'default_cancellation_cutoff_days',
+            'default_cancellation_second_cutoff_days', 'default_cancellation_refund_percentage',
+            'default_cancellation_second_refund_percentage',
             'account_type', 'owner_name', 'owner_kra_pin', 'owner_id_number',
             'owner_id_front', 'owner_id_back', 'owner_permit',
             'company_name', 'company_kra_pin', 'company_permit',

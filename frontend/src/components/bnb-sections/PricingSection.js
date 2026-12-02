@@ -16,8 +16,14 @@ const PricingSection = ({ listing, onUpdated }) => {
     maximum_nights: listing.maximum_nights || 30,
     check_in_time: (listing.check_in_time || '15:00:00').slice(0, 5),
     check_out_time: (listing.check_out_time || '11:00:00').slice(0, 5),
+    cancellation_policy: listing.cancellation_policy || 'fair_stay',
+    cancellation_cutoff_days: listing.cancellation_cutoff_days || 5,
+    cancellation_second_cutoff_days: listing.cancellation_second_cutoff_days || 1,
+    cancellation_refund_percentage: listing.cancellation_refund_percentage ?? 100,
+    cancellation_second_refund_percentage: listing.cancellation_second_refund_percentage ?? 50,
   });
   const [saving, setSaving] = useState(false);
+  const [applyToAll, setApplyToAll] = useState(false);
   const [showExtras, setShowExtras] = useState(
     Boolean(Number(listing.cleaning_fee) || Number(listing.security_deposit))
   );
@@ -36,9 +42,29 @@ const PricingSection = ({ listing, onUpdated }) => {
         maximum_nights: parseInt(form.maximum_nights, 10) || 30,
         check_in_time: `${form.check_in_time}:00`,
         check_out_time: `${form.check_out_time}:00`,
+        cancellation_policy: form.cancellation_policy,
+        cancellation_cutoff_days: parseInt(form.cancellation_cutoff_days, 10) || 1,
+        cancellation_second_cutoff_days:
+          form.cancellation_policy === 'fair_stay' ? (parseInt(form.cancellation_second_cutoff_days, 10) || 1) : null,
+        cancellation_refund_percentage: Math.min(100, Math.max(0, parseInt(form.cancellation_refund_percentage, 10) || 0)),
+        cancellation_second_refund_percentage:
+          form.cancellation_policy === 'fair_stay'
+            ? Math.min(100, Math.max(0, parseInt(form.cancellation_second_refund_percentage, 10) || 0))
+            : null,
       });
       onUpdated(updated);
-      showSuccess('Saved', 'Pricing updated.', 4000);
+
+      if (applyToAll) {
+        const result = await bnbAPI.applyCancellationPolicyToAll(listing.id);
+        showSuccess(
+          'Saved',
+          `Pricing updated. Cancellation policy also applied to ${result.updated_listings} other listing(s).`,
+          5000
+        );
+        setApplyToAll(false);
+      } else {
+        showSuccess('Saved', 'Pricing updated.', 4000);
+      }
     } catch (error) {
       showError('Save Failed', extractErrorMessage(error), 6000);
     } finally {
@@ -47,6 +73,12 @@ const PricingSection = ({ listing, onUpdated }) => {
   };
 
   const nightly = Number(form.price_per_night) || 0;
+
+  const CANCELLATION_TIERS = [
+    { value: 'easy_stay', label: 'Easy Stay', hint: 'One refund cutoff, none after.' },
+    { value: 'fair_stay', label: 'Fair Stay', hint: 'A bigger refund, then a smaller one, then none.' },
+    { value: 'fixed_stay', label: 'Fixed Stay', hint: 'One partial refund cutoff, none after.' },
+  ];
 
   return (
     <SectionCard title="Pricing" description="Set what guests pay per night. Fees stay optional.">
@@ -149,6 +181,107 @@ const PricingSection = ({ listing, onUpdated }) => {
               className={inputClasses}
             />
           </div>
+        </div>
+
+        <div className="border border-gray-200 p-4">
+          <h3 className="text-sm font-medium text-gray-800 mb-1">Cancellation policy</h3>
+          <p className="text-xs text-gray-500 mb-3">
+            Guests see this before booking. Editing it never changes bookings already made.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {CANCELLATION_TIERS.map((tier) => (
+              <button
+                key={tier.value}
+                type="button"
+                onClick={() => set('cancellation_policy', tier.value)}
+                className={`text-left p-3 border ${
+                  form.cancellation_policy === tier.value
+                    ? 'border-red-500 bg-red-50'
+                    : 'border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                <div className="text-sm font-semibold text-gray-900">{tier.label}</div>
+                <div className="text-xs text-gray-500 mt-0.5">{tier.hint}</div>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Refund %</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={form.cancellation_refund_percentage}
+                  onChange={(e) => set('cancellation_refund_percentage', e.target.value)}
+                  onFocus={selectOnFocus}
+                  className={inputClasses}
+                />
+                <span className="text-sm text-gray-500 whitespace-nowrap">% if cancelled</span>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Days before check-in</label>
+              <input
+                type="number"
+                min="1"
+                max="30"
+                value={form.cancellation_cutoff_days}
+                onChange={(e) => set('cancellation_cutoff_days', e.target.value)}
+                onFocus={selectOnFocus}
+                className={inputClasses}
+              />
+            </div>
+
+            {form.cancellation_policy === 'fair_stay' && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Then refund %</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={form.cancellation_second_refund_percentage}
+                      onChange={(e) => set('cancellation_second_refund_percentage', e.target.value)}
+                      onFocus={selectOnFocus}
+                      className={inputClasses}
+                    />
+                    <span className="text-sm text-gray-500 whitespace-nowrap">% if cancelled</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Days before check-in</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={form.cancellation_second_cutoff_days}
+                    onChange={(e) => set('cancellation_second_cutoff_days', e.target.value)}
+                    onFocus={selectOnFocus}
+                    className={inputClasses}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-gray-500">
+            {form.cancellation_policy === 'fair_stay'
+              ? `${form.cancellation_refund_percentage}% refund ${form.cancellation_cutoff_days}+ day(s) before check-in, ${form.cancellation_second_refund_percentage}% refund ${form.cancellation_second_cutoff_days}–${Math.max(form.cancellation_cutoff_days - 1, form.cancellation_second_cutoff_days)} day(s) before, no refund within ${form.cancellation_second_cutoff_days} day(s).`
+              : `${form.cancellation_refund_percentage}% refund if cancelled ${form.cancellation_cutoff_days}+ day(s) before check-in, no refund after.`}
+          </p>
+
+          <label className="mt-4 flex items-center gap-2 text-sm font-medium text-gray-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={applyToAll}
+              onChange={(e) => setApplyToAll(e.target.checked)}
+              className="w-4 h-4 accent-red-600"
+            />
+            Apply this policy to all my other listings
+          </label>
         </div>
       </div>
       <SaveButton onClick={handleSave} saving={saving} sticky />

@@ -3,6 +3,7 @@ from .views import (
     BookingListCreateView,
     BookingDetailView,
     cancel_booking,
+    cancellation_preview,
     confirm_pay_at_premises,
     create_multi_room_booking,
     MyBookingsListView,
@@ -19,6 +20,7 @@ urlpatterns = [
     path('host/', HostBookingsListView.as_view(), name='booking-host-list'),
     path('<int:pk>/', BookingDetailView.as_view(), name='booking-detail'),
     path('<int:pk>/cancel/', cancel_booking, name='booking-cancel'),
+    path('<int:pk>/cancellation-preview/', cancellation_preview, name='booking-cancellation-preview'),
     path('<int:pk>/host-status/', host_update_booking_status, name='booking-host-status'),
     path('<int:pk>/confirm-pay-at-premises/', confirm_pay_at_premises, name='booking-confirm-pay-at-premises'),
 ]
