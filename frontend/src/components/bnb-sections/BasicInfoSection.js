@@ -13,6 +13,7 @@ const BasicInfoSection = ({ listing, onUpdated }) => {
     title: listing.title || '',
     property_type: listing.property_type || 'apartment',
     description: listing.description || '',
+    host_phone: listing.host_phone || '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -84,6 +85,20 @@ const BasicInfoSection = ({ listing, onUpdated }) => {
           />
           <p className="mt-1 text-xs text-gray-500">
             Lead with the vibe, then practical details. Aim for a few clear paragraphs.
+          </p>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">WhatsApp number for guest questions</label>
+          <input
+            type="tel"
+            value={form.host_phone}
+            onChange={(e) => setForm((prev) => ({ ...prev, host_phone: e.target.value }))}
+            className={inputClasses}
+            placeholder="e.g. 0712 345 678"
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            Shown as a "Message host on WhatsApp" button so guests can ask before booking. Leave blank to hide it.
           </p>
         </div>
       </div>
