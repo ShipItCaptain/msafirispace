@@ -290,31 +290,15 @@ const BnBListingDetailPage = () => {
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-              {listing.is_active ? (
-                <button
-                  type="button"
-                  onClick={handleTogglePublish}
-                  disabled={isTogglingPublish}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  {isTogglingPublish ? 'Updating…' : 'Take offline'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleTogglePublish}
-                  disabled={isTogglingPublish || !canPublish}
-                  title={!canPublish ? 'Finish required sections first' : undefined}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
-                >
-                  {isTogglingPublish ? 'Publishing…' : 'Publish'}
-                </button>
-              )}
               <RowActionsMenu
                 alwaysVisible
                 actions={[
                   { label: 'Preview', onClick: () => window.open(`/bnb/${listing.id}`, '_blank', 'noopener,noreferrer') },
-                  { label: 'House manual', onClick: () => setShowHouseManual(true) },
+                  {
+                    label: isTogglingPublish ? (listing.is_active ? 'Updating…' : 'Publishing…') : listing.is_active ? 'Take offline' : 'Publish',
+                    disabled: isTogglingPublish || (!listing.is_active && !canPublish),
+                    onClick: handleTogglePublish,
+                  },
                   { label: 'Delete', tone: 'danger', onClick: () => setShowDeleteConfirm(true) },
                 ]}
               />
@@ -389,6 +373,15 @@ const BnBListingDetailPage = () => {
                   );
                 })}
               </ul>
+              <div className="mt-3 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowHouseManual(true)}
+                  className="w-full flex items-center px-2.5 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  House manual
+                </button>
+              </div>
               {locationLabel && (
                 <div className="mt-4 pt-3 border-t border-gray-100 px-2">
                   <p className="text-[11px] text-gray-500 mb-1">Location</p>
