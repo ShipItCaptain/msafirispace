@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useNotifications } from '../contexts/NotificationContext';
 import { bnbAPI } from '../services/api';
 import {
@@ -16,13 +16,14 @@ import PropertyDetailsSection from '../components/bnb-sections/PropertyDetailsSe
 import AmenitiesSection from '../components/bnb-sections/AmenitiesSection';
 import PhotosSection from '../components/bnb-sections/PhotosSection';
 import HouseRulesSection from '../components/bnb-sections/HouseRulesSection';
+import HouseManualSection from '../components/bnb-sections/HouseManualSection';
+import RowActionsMenu from '../components/common/RowActionsMenu';
 import ReviewPublishSection from '../components/bnb-sections/ReviewPublishSection';
 import {
   ArrowLeftIcon,
-  TrashIcon,
   ExclamationTriangleIcon,
-  EyeIcon,
   CheckCircleIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
 
 const SECTIONS = [
@@ -84,11 +85,15 @@ const BnBListingDetailPage = () => {
   const [activeSection, setActiveSection] = useState(
     SECTIONS.some((s) => s.id === location.state?.section) ? location.state.section : 'photos'
   );
+  const [showHouseManual, setShowHouseManual] = useState(Boolean(location.state?.openHouseManual));
 
   useEffect(() => {
     if (location.state?.section && SECTIONS.some((s) => s.id === location.state.section)) {
       setActiveSection(location.state.section);
       setHasLanded(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    } else if (location.state?.openHouseManual) {
+      setShowHouseManual(true);
       navigate(location.pathname, { replace: true, state: {} });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -285,15 +290,6 @@ const BnBListingDetailPage = () => {
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-              <Link
-                to={`/bnb/${listing.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50"
-              >
-                <EyeIcon className="w-4 h-4" />
-                Preview
-              </Link>
               {listing.is_active ? (
                 <button
                   type="button"
@@ -314,14 +310,14 @@ const BnBListingDetailPage = () => {
                   {isTogglingPublish ? 'Publishing…' : 'Publish'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setShowDeleteConfirm(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-700 border border-red-200 bg-red-50 hover:bg-red-100"
-              >
-                <TrashIcon className="w-4 h-4" />
-                Delete
-              </button>
+              <RowActionsMenu
+                alwaysVisible
+                actions={[
+                  { label: 'Preview', onClick: () => window.open(`/bnb/${listing.id}`, '_blank', 'noopener,noreferrer') },
+                  { label: 'House manual', onClick: () => setShowHouseManual(true) },
+                  { label: 'Delete', tone: 'danger', onClick: () => setShowDeleteConfirm(true) },
+                ]}
+              />
             </div>
           </div>
         </div>
@@ -498,6 +494,43 @@ const BnBListingDetailPage = () => {
                     {isDeleting ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showHouseManual && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="house-manual-title"
+            >
+              <div className="flex items-center justify-between px-6 pt-6">
+                <h2 id="house-manual-title" className="sr-only">House manual</h2>
+                <div />
+                <button
+                  type="button"
+                  onClick={() => setShowHouseManual(false)}
+                  className="p-1.5 text-gray-400 hover:text-gray-700"
+                  aria-label="Close"
+                >
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="px-6 pb-6">
+                <HouseManualSection listing={listing} onUpdated={setListing} />
               </div>
             </motion.div>
           </motion.div>

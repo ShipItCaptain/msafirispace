@@ -35,6 +35,8 @@ const BnBReservationDrawer = ({
   bookingActionLoadingId,
   bookingActivityLog,
   handleBookingStatusUpdate,
+  onMarkPaid,
+  onReopenHouseManual,
   getStatusColor,
   timeAgo,
   onOpenAvailability,
@@ -269,6 +271,8 @@ const BnBReservationDrawer = ({
               booking={booking}
               bookingActionLoadingId={bookingActionLoadingId}
               onStatusChange={handleBookingStatusUpdate}
+              onMarkPaid={onMarkPaid}
+              onReopenHouseManual={onReopenHouseManual}
             />
           </div>
 

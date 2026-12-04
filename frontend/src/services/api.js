@@ -711,6 +711,18 @@ export const bookingsAPI = {
     const response = await api.post(`/bookings/${id}/host-status/`, { status: statusValue });
     return response.data;
   },
+
+  // Host confirms they've collected a pay-at-premises guest's cash; also unlocks the BnB house manual for that guest
+  markPaid: async (id) => {
+    const response = await api.post(`/bookings/${id}/mark-paid/`);
+    return response.data;
+  },
+
+  // Host reopens the (auto-locked, post-checkout) house manual for one past guest
+  reopenHouseManual: async (id) => {
+    const response = await api.post(`/bookings/${id}/reopen-house-manual/`);
+    return response.data;
+  },
 };
 
 // Concierge API removed

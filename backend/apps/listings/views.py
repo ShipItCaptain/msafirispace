@@ -555,8 +555,12 @@ class MyBnBListingsView(generics.ListAPIView):
         return BnBListing.objects.filter(host=self.request.user).select_related('host').prefetch_related('images')
 
 
-@method_decorator(cache_page(LISTING_CACHE_SECONDS), name='get')
 class BnBListingDetailView(generics.RetrieveUpdateDestroyAPIView):
+    # Not cache_page'd like the other listing views -- the response now
+    # varies per viewer (host-only / paid-guest-only house manual fields via
+    # BnBListingSerializer.to_representation), and cache_page's key doesn't
+    # vary by requester, so caching it would leak one guest's WiFi password
+    # to the next viewer who happens to hit the same URL within the TTL.
     serializer_class = BnBListingSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
     queryset = BnBListing.objects.select_related('host').prefetch_related('images', 'availability')

@@ -120,6 +120,7 @@ const BnBReservationCard = ({
   pendingAction,
   onView,
   onStatusChange,
+  onMarkPaid,
 }) => {
   const meta = statusMeta(booking);
   const nights = nightsBetween(booking.check_in, booking.check_out);
@@ -188,14 +189,26 @@ const BnBReservationCard = ({
             </button>
           </>
         ) : booking.status === 'confirmed' ? (
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => onStatusChange(booking.id, 'completed')}
-            className="px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Mark complete
-          </button>
+          <>
+            {booking.payment_method === 'pay_at_premises' && booking.payment_status !== 'paid' && (
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => onMarkPaid(booking.id)}
+                className="px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
+              >
+                Mark paid
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => onStatusChange(booking.id, 'completed')}
+              className="px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Mark complete
+            </button>
+          </>
         ) : (
           <button
             type="button"
@@ -250,6 +263,8 @@ const BnBBookingsPanel = ({ onOpenAvailability, onOpenHouseGuide }) => {
     setSelectedBooking,
     bookingActivityLog,
     handleBookingStatusUpdate,
+    handleMarkPaid,
+    handleReopenHouseManual,
     exportCsv,
     exportExcel,
     getStatusColor,
@@ -296,6 +311,20 @@ const BnBBookingsPanel = ({ onOpenAvailability, onOpenHouseGuide }) => {
       const next = { ...prev };
       delete next[bookingId];
       return next;
+    });
+  };
+
+  const handleMarkPaidClick = (bookingId) => {
+    handleMarkPaid(bookingId).then((result) => {
+      if (result.ok) toast.success('Marked paid. Guest can now see the house manual.');
+      else toast.error(result.errorMessage);
+    });
+  };
+
+  const handleReopenHouseManualClick = (bookingId) => {
+    handleReopenHouseManual(bookingId).then((result) => {
+      if (result.ok) toast.success('House manual reopened for this guest.');
+      else toast.error(result.errorMessage);
     });
   };
 
@@ -482,6 +511,7 @@ const BnBBookingsPanel = ({ onOpenAvailability, onOpenHouseGuide }) => {
           pendingAction={pendingActions[booking.id]}
           onView={setSelectedBooking}
           onStatusChange={handleStatusChange}
+          onMarkPaid={handleMarkPaidClick}
         />
       ))}
     </AnimatePresence>
@@ -829,6 +859,8 @@ const BnBBookingsPanel = ({ onOpenAvailability, onOpenHouseGuide }) => {
         bookingActionLoadingId={bookingActionLoadingId}
         bookingActivityLog={bookingActivityLog}
         handleBookingStatusUpdate={handleStatusChange}
+        onMarkPaid={handleMarkPaidClick}
+        onReopenHouseManual={handleReopenHouseManualClick}
         getStatusColor={getStatusColor}
         timeAgo={timeAgo}
         onOpenAvailability={(booking) => {

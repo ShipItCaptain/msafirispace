@@ -113,6 +113,13 @@ class Booking(models.Model):
     refund_reference = models.CharField(max_length=150, blank=True, default='')
     refunded_at = models.DateTimeField(null=True, blank=True)
 
+    # The BnB house manual (WiFi/access code) auto-locks once check_out has
+    # passed -- see BnBListingSerializer._guest_can_see_manual. This lets a
+    # host explicitly reopen it for a specific past guest (e.g. they left
+    # something behind and need the code again) without unlocking it for
+    # every past guest of the listing.
+    house_manual_reopened_by_host = models.BooleanField(default=False)
+
     # Status
     status = models.CharField(max_length=20, choices=BookingStatus.choices, default=BookingStatus.PENDING)
     payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.PAY_AT_PREMISES)

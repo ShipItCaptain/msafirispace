@@ -9,7 +9,12 @@ const TONE_CLASSES = {
 // Hidden until the row is hovered/focused, then reveals a single kebab
 // trigger that opens a dropdown -- replaces a row of always-visible text
 // links, which gets noisy repeated down every row of a long table.
-const RowActionsMenu = ({ actions = [] }) => {
+const PLACEMENT_CLASSES = {
+  bottom: 'right-0 mt-1',
+  right: 'left-full -top-1 ml-1.5',
+};
+
+const RowActionsMenu = ({ actions = [], alwaysVisible = false, placement = 'bottom', compact = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -28,7 +33,9 @@ const RowActionsMenu = ({ actions = [] }) => {
   return (
     <div
       ref={ref}
-      className="relative inline-block opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[open=true]:opacity-100 transition-opacity"
+      className={`relative inline-block transition-opacity ${
+        alwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[open=true]:opacity-100'
+      }`}
       data-open={open}
     >
       <button
@@ -46,7 +53,9 @@ const RowActionsMenu = ({ actions = [] }) => {
         <div
           role="menu"
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-gray-200 bg-white shadow-lg shadow-gray-200/60 py-1"
+          className={`absolute z-20 rounded-xl bg-white shadow-lg shadow-gray-200/60 ${
+            PLACEMENT_CLASSES[placement]
+          } ${compact ? 'w-28 py-0' : 'w-44 py-1'}`}
         >
           {visibleActions.map((action) => (
             <button
@@ -55,7 +64,9 @@ const RowActionsMenu = ({ actions = [] }) => {
               role="menuitem"
               disabled={action.disabled}
               onClick={() => { setOpen(false); action.onClick(); }}
-              className={`w-full text-left px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent ${TONE_CLASSES[action.tone || 'default']}`}
+              className={`w-full text-left font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent ${
+                compact ? 'px-2 py-1 text-xs' : 'px-3 py-2 text-sm'
+              } ${TONE_CLASSES[action.tone || 'default']}`}
             >
               {action.label}
             </button>

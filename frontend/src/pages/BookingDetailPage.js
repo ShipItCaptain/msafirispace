@@ -438,6 +438,15 @@ const BookingDetailPage = () => {
   const roomSubtotal = hasMultipleRoomItems ? totalAmount : nightlyPrice * nights;
   const serviceAndFees = Math.max(totalAmount - roomSubtotal, 0);
 
+  const hasHouseManual = Boolean(
+    booking.bnb_listing &&
+      (booking.bnb_listing.wifi_network_name ||
+        booking.bnb_listing.wifi_password ||
+        booking.bnb_listing.access_code ||
+        booking.bnb_listing.parking_instructions ||
+        booking.bnb_listing.special_instructions)
+  );
+
   const isHostApproved = booking.host_approval_status === 'approved';
   const isHostPending = booking.status === 'pending' && booking.host_approval_status === 'pending';
   const isHostDeclined = booking.status === 'cancelled' && booking.host_approval_status === 'declined';
@@ -722,6 +731,42 @@ const BookingDetailPage = () => {
                 </div>
               )}
             </section>
+
+            {hasHouseManual && (
+              <section className="bg-white border border-gray-200 p-5">
+                <h2 className="text-base font-semibold text-gray-900 mb-4">House manual</h2>
+                <div className="space-y-3 text-sm">
+                  {(booking.bnb_listing.wifi_network_name || booking.bnb_listing.wifi_password) && (
+                    <div>
+                      <p className="text-gray-500">WiFi</p>
+                      <p className="mt-0.5 font-medium text-gray-900">
+                        {booking.bnb_listing.wifi_network_name}
+                        {booking.bnb_listing.wifi_network_name && booking.bnb_listing.wifi_password ? ' · ' : ''}
+                        {booking.bnb_listing.wifi_password}
+                      </p>
+                    </div>
+                  )}
+                  {booking.bnb_listing.access_code && (
+                    <div>
+                      <p className="text-gray-500">Access / lockbox code</p>
+                      <p className="mt-0.5 font-medium text-gray-900">{booking.bnb_listing.access_code}</p>
+                    </div>
+                  )}
+                  {booking.bnb_listing.parking_instructions && (
+                    <div>
+                      <p className="text-gray-500">Parking</p>
+                      <p className="mt-0.5 text-gray-800">{booking.bnb_listing.parking_instructions}</p>
+                    </div>
+                  )}
+                  {booking.bnb_listing.special_instructions && (
+                    <div>
+                      <p className="text-gray-500">Good to know</p>
+                      <p className="mt-0.5 text-gray-800">{booking.bnb_listing.special_instructions}</p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Phase 4 quiet price disclosure */}
             <section className="bg-white border border-gray-200">

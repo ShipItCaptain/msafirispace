@@ -345,7 +345,8 @@ class BnBListingSerializer(serializers.ModelSerializer):
             'cancellation_policy_description',
             'amenities', 'house_rules',
             'smoking_allowed', 'pets_allowed', 'parties_allowed', 'children_allowed',
-            'highlights', 'nearby_attractions', 'transportation', 'special_instructions',
+            'highlights', 'nearby_attractions', 'transportation',
+            'wifi_network_name', 'wifi_password', 'access_code', 'parking_instructions', 'special_instructions',
             'host_name', 'host_phone', 'host_email', 'emergency_contact',
             'number_of_units',
             'is_company_operated', 'owner_id_number', 'owner_kra_pin', 'owner_permit',
@@ -427,6 +428,36 @@ class BnBListingSerializer(serializers.ModelSerializer):
             if field in validated_data and not validated_data[field]:
                 validated_data.pop(field)
         return super().update(instance, validated_data)
+
+    # Door codes and WiFi passwords: visible to the host (so they can set/edit
+    # them) and to a guest once their own booking for this listing is
+    # CONFIRMED + PAID -- never on the public listing page, and not to a
+    # guest who merely has a pending/unpaid request in.
+    HOUSE_MANUAL_FIELDS = ('wifi_network_name', 'wifi_password', 'access_code', 'parking_instructions', 'special_instructions')
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user and user.is_authenticated and (user.id == instance.host_id or self._guest_can_see_manual(user, instance)):
+            return data
+        for field in self.HOUSE_MANUAL_FIELDS:
+            data.pop(field, None)
+        return data
+
+    def _guest_can_see_manual(self, user, instance):
+        from django.db.models import Q
+        from django.utils import timezone
+        from apps.bookings.models import Booking
+        # Locks automatically once the stay is over (day after check_out) --
+        # a guest doesn't need the door code once they've left -- unless the
+        # host has explicitly reopened it for this specific booking.
+        return Booking.objects.filter(
+            bnb_listing=instance, traveler=user,
+            status=Booking.BookingStatus.CONFIRMED, payment_status=Booking.PaymentStatus.PAID,
+        ).filter(
+            Q(check_out__gte=timezone.localdate()) | Q(house_manual_reopened_by_host=True)
+        ).exists()
 
 
 class BnBListingListSerializer(serializers.ModelSerializer):

@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth import get_user_model
 from django.core.validators import MinValueValidator, MaxValueValidator
 
-from msafiri.encrypted_storage import encrypt_field_file
+from msafiri.encrypted_storage import encrypt_field_file, encrypt_text, decrypt_text
 from msafiri.image_utils import compress_image_field
 from msafiri.validators import (
     validate_document_extension,
@@ -264,6 +264,15 @@ class BnBListing(models.Model):
     highlights = models.JSONField(default=list, help_text="List of property highlights")
     nearby_attractions = models.TextField(blank=True)
     transportation = models.TextField(blank=True)
+
+    # House manual. Shown only to the host and to a guest whose booking has
+    # reached CONFIRMED + PAID (see BnBListingSerializer.to_representation)
+    # -- never on the public listing page. Door codes and WiFi passwords
+    # have no business being fetchable before someone has actually paid.
+    wifi_network_name = models.CharField(max_length=100, blank=True)
+    wifi_password = models.CharField(max_length=100, blank=True)
+    access_code = models.CharField(max_length=100, blank=True, help_text="Lockbox / smart lock / keypad code")
+    parking_instructions = models.TextField(blank=True)
     special_instructions = models.TextField(blank=True)
     
     # Contact Info
@@ -341,12 +350,38 @@ class BnBListing(models.Model):
                 'cancellation_second_cutoff_days': 'Only used by Fair Stay.'
             })
 
+    # WiFi password / lockbox code: encrypted in the database column, plaintext
+    # on the Python instance the rest of the app sees (decrypted on load in
+    # from_db, re-encrypted only around the actual DB write in save) -- so a
+    # stolen database dump yields ciphertext, but no other code here needs to
+    # know encryption is happening at all.
+    ENCRYPTED_TEXT_FIELDS = ('wifi_password', 'access_code')
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        for field in cls.ENCRYPTED_TEXT_FIELDS:
+            if field in field_names:
+                raw = getattr(instance, field)
+                if raw:
+                    setattr(instance, field, decrypt_text(raw))
+        return instance
+
     def save(self, *args, **kwargs):
         for field_name in ('owner_permit', 'company_permit'):
             field_file = getattr(self, field_name)
             if field_file and not field_file._committed:
                 encrypt_field_file(field_file)
-        super().save(*args, **kwargs)
+
+        plaintext_values = {field: getattr(self, field) for field in self.ENCRYPTED_TEXT_FIELDS}
+        for field, value in plaintext_values.items():
+            if value:
+                setattr(self, field, encrypt_text(value))
+        try:
+            super().save(*args, **kwargs)
+        finally:
+            for field, value in plaintext_values.items():
+                setattr(self, field, value)
 
     def cancellation_policy_description(self):
         return cancellation_policy_description(

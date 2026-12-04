@@ -6,6 +6,7 @@ import { bnbAPI, bookingsAPI, reviewsAPI } from '../services/api';
 import { getBnBListingStatus, BNB_STATUS_LABELS, BNB_STATUS_STYLES } from '../utils/bnbOptions';
 import AvailabilityCalendarModal from '../components/bnb/AvailabilityCalendarModal';
 import BnBBookingsPanel from './dashboard/BnBBookingsPanel';
+import RowActionsMenu from '../components/common/RowActionsMenu';
 import {
   PlusIcon,
   MagnifyingGlassIcon,
@@ -242,7 +243,7 @@ const BnBHostManagementPage = () => {
             }}
             onOpenHouseGuide={(booking) => {
               if (booking.bnb_listing_id) {
-                navigate(`/host/bnb/${booking.bnb_listing_id}`, { state: { section: 'rules' } });
+                navigate(`/host/bnb/${booking.bnb_listing_id}`, { state: { openHouseManual: true } });
               }
             }}
           />
@@ -386,7 +387,7 @@ const BnBHostManagementPage = () => {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 8 }}
-                      className={`bg-white border border-gray-200 overflow-hidden ${
+                      className={`relative bg-white border border-gray-200 [&:has([data-open=true])]:z-20 ${
                         viewMode === 'list' ? 'flex flex-col sm:flex-row' : ''
                       }`}
                     >
@@ -462,14 +463,19 @@ const BnBHostManagementPage = () => {
                                 <CalendarIcon className="w-3.5 h-3.5" />
                                 Availability
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/host/bnb/${listing.id}`)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-gray-300 text-gray-700 hover:bg-gray-50"
-                              >
-                                <PencilIcon className="w-3.5 h-3.5" />
-                                Edit
-                              </button>
+                              <RowActionsMenu
+                                alwaysVisible
+                                placement="right"
+                                compact
+                                actions={[
+                                  { label: 'Edit', onClick: () => navigate(`/host/bnb/${listing.id}`) },
+                                  {
+                                    label: 'House manual',
+                                    onClick: () =>
+                                      navigate(`/host/bnb/${listing.id}`, { state: { openHouseManual: true } }),
+                                  },
+                                ]}
+                              />
                             </>
                           )}
                         </div>

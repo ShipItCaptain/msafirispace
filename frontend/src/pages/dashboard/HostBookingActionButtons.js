@@ -5,8 +5,11 @@ const HostBookingActionButtons = ({
   bookingActionLoadingId,
   onView,
   onStatusChange,
+  onMarkPaid,
+  onReopenHouseManual,
 }) => {
   const isPending = booking.status === 'pending';
+  const stayHasEnded = booking.check_out && new Date(booking.check_out) < new Date();
   // Once approved, a booking stays 'pending' until the guest pays (or
   // confirms pay-at-premises) — so the approve action must be gated on the
   // host's decision, not just on `status`, or a host could re-approve
@@ -66,6 +69,26 @@ const HostBookingActionButtons = ({
       >
         {bookingActionLoadingId === booking.id ? 'Updating...' : 'Mark Complete'}
       </button>
+      {onMarkPaid && booking.status === 'confirmed' && booking.payment_method === 'pay_at_premises' && booking.payment_status !== 'paid' && (
+        <button
+          type="button"
+          disabled={bookingActionLoadingId === booking.id}
+          onClick={() => onMarkPaid(booking.id)}
+          className="px-2.5 py-1 text-xs rounded-md bg-amber-100 text-amber-800 hover:bg-amber-200 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
+        >
+          {bookingActionLoadingId === booking.id ? 'Updating...' : 'Mark Paid'}
+        </button>
+      )}
+      {onReopenHouseManual && booking.status === 'confirmed' && stayHasEnded && (
+        <button
+          type="button"
+          disabled={bookingActionLoadingId === booking.id}
+          onClick={() => onReopenHouseManual(booking.id)}
+          className="px-2.5 py-1 text-xs rounded-md bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
+        >
+          {bookingActionLoadingId === booking.id ? 'Updating...' : 'Reopen House Manual'}
+        </button>
+      )}
     </div>
   );
 };

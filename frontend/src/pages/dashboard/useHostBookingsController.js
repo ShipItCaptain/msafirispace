@@ -111,6 +111,42 @@ export default function useHostBookingsController() {
     }
   }, [bookings]);
 
+  const handleMarkPaid = useCallback(async (bookingId) => {
+    setBookingActionLoadingId(bookingId);
+    try {
+      const updatedResponse = await bookingsAPI.markPaid(bookingId);
+      const updated = normalizeHostBooking(updatedResponse);
+      setBookings((prev) => prev.map((booking) => (booking.id === bookingId ? updated : booking)));
+      setSelectedBooking((prev) => (prev && prev.id === bookingId ? updated : prev));
+      return { ok: true, booking: updated };
+    } catch (err) {
+      return {
+        ok: false,
+        errorMessage: err?.response?.data?.detail || 'Failed to mark booking as paid.',
+      };
+    } finally {
+      setBookingActionLoadingId(null);
+    }
+  }, []);
+
+  const handleReopenHouseManual = useCallback(async (bookingId) => {
+    setBookingActionLoadingId(bookingId);
+    try {
+      const updatedResponse = await bookingsAPI.reopenHouseManual(bookingId);
+      const updated = normalizeHostBooking(updatedResponse);
+      setBookings((prev) => prev.map((booking) => (booking.id === bookingId ? updated : booking)));
+      setSelectedBooking((prev) => (prev && prev.id === bookingId ? updated : prev));
+      return { ok: true, booking: updated };
+    } catch (err) {
+      return {
+        ok: false,
+        errorMessage: err?.response?.data?.detail || 'Failed to reopen the house manual.',
+      };
+    } finally {
+      setBookingActionLoadingId(null);
+    }
+  }, []);
+
   const bookingStatusCounts = useMemo(() => ({
     all: bookings.length,
     pending: bookings.filter((booking) => booking.status === 'pending').length,
@@ -230,6 +266,8 @@ export default function useHostBookingsController() {
     selectedCalendarBookings,
 
     handleBookingStatusUpdate,
+    handleMarkPaid,
+    handleReopenHouseManual,
     exportCsv,
     exportExcel,
     getStatusColor: getBookingStatusColor,

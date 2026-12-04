@@ -464,6 +464,62 @@ def host_update_booking_status(request, pk):
 
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
+def host_mark_paid(request, pk):
+    """
+    Host confirms they've actually collected a pay-at-premises guest's cash.
+    Online bookings never hit this -- their payment_status is set by the
+    Paystack webhook/poll instead. This is also what unlocks the BnB house
+    manual (WiFi/access code) for a pay-at-premises guest, since there's no
+    online-payment event to key that off for them.
+    """
+    try:
+        booking = Booking.objects.select_related('hotel', 'bnb_listing').get(pk=pk)
+    except Booking.DoesNotExist:
+        return Response({'detail': 'Booking not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    owns_hotel_booking = booking.hotel_id and booking.hotel and booking.hotel.host_id == request.user.id
+    owns_bnb_booking = booking.bnb_listing_id and booking.bnb_listing and booking.bnb_listing.host_id == request.user.id
+    if not (owns_hotel_booking or owns_bnb_booking):
+        return Response({'detail': 'You do not have permission for this booking'}, status=status.HTTP_403_FORBIDDEN)
+
+    if booking.payment_method != Booking.PaymentMethod.PAY_AT_PREMISES:
+        return Response({'detail': 'Only pay-at-premises bookings can be marked paid this way.'}, status=status.HTTP_400_BAD_REQUEST)
+    if booking.status != Booking.BookingStatus.CONFIRMED:
+        return Response({'detail': 'Booking must be confirmed first.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    booking.payment_status = Booking.PaymentStatus.PAID
+    booking.save(update_fields=['payment_status', 'updated_at'])
+
+    serializer = HostBookingListSerializer(booking)
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+def host_reopen_house_manual(request, pk):
+    """
+    Host explicitly reopens the (otherwise auto-locked, post-checkout) BnB
+    house manual for one specific past guest -- e.g. they left something
+    behind and need the door code again. Scoped to this one booking, not a
+    blanket reopen for every past guest of the listing.
+    """
+    try:
+        booking = Booking.objects.select_related('bnb_listing').get(pk=pk)
+    except Booking.DoesNotExist:
+        return Response({'detail': 'Booking not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    if not (booking.bnb_listing_id and booking.bnb_listing and booking.bnb_listing.host_id == request.user.id):
+        return Response({'detail': 'You do not have permission for this booking'}, status=status.HTTP_403_FORBIDDEN)
+
+    booking.house_manual_reopened_by_host = True
+    booking.save(update_fields=['house_manual_reopened_by_host', 'updated_at'])
+
+    serializer = HostBookingListSerializer(booking)
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
 def confirm_pay_at_premises(request, pk):
     """
     Guest-facing action: finalize a host-approved booking as pay-at-premises,

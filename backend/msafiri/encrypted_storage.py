@@ -1,10 +1,27 @@
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.core.files.base import ContentFile
 
 
 def _fernet():
     return Fernet(settings.FILE_ENCRYPTION_KEY)
+
+
+def encrypt_text(value: str) -> str:
+    """Encrypt a short text value (e.g. a WiFi password or door code) for storage."""
+    return _fernet().encrypt(value.encode()).decode()
+
+
+def decrypt_text(value: str) -> str:
+    """
+    Decrypt a value written by encrypt_text. Returns the input unchanged if it
+    isn't a valid Fernet token -- tolerates any pre-existing plaintext rows
+    written before encryption was added, rather than erroring on them.
+    """
+    try:
+        return _fernet().decrypt(value.encode()).decode()
+    except (InvalidToken, ValueError):
+        return value
 
 
 def encrypt_field_file(field_file):
