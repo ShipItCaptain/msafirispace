@@ -29,7 +29,9 @@ urlpatterns = [
     path('rooms/<int:pk>/', views.RoomTypeDetailView.as_view(), name='room-type-detail'),
     path('rooms/<int:room_type_id>/images/', views.RoomImageListCreateView.as_view(), name='room-image-list-create'),
     path('rooms/<int:room_type_id>/images/<int:pk>/', views.RoomImageDetailView.as_view(), name='room-image-detail'),
-    path('rooms/<int:room_type_id>/availability/', views.room_availability, name='room-availability'),
+    path('rooms/<int:room_type_id>/availability/', views.RoomAvailabilityListCreateView.as_view(), name='room-availability-list-create'),
+    path('rooms/<int:room_type_id>/availability/<int:pk>/', views.RoomAvailabilityDetailView.as_view(), name='room-availability-detail'),
+    path('rooms/<int:room_type_id>/availability-calendar/', views.room_availability, name='room-availability-calendar'),
     path('rooms/search/', views.search_available_rooms, name='search-available-rooms'),
     
     # Amenity URLs

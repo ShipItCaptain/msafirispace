@@ -1,11 +1,13 @@
 import React, { useState, useRef } from 'react';
 import {
   BuildingOfficeIcon,
+  CalendarIcon,
   CheckCircleIcon,
   ChevronDownIcon,
   ExclamationTriangleIcon,
   PlusIcon,
 } from '@heroicons/react/24/outline';
+import RoomAvailabilityCalendarModal from '../../components/hotel/RoomAvailabilityCalendarModal';
 
 // A room image can be a locally-picked file awaiting upload ({ file, preview, isNew }),
 // a saved image straight from the API ({ image, ... }), or a plain URL string.
@@ -62,6 +64,7 @@ const HostDashboardManageRoomsTab = ({
   setSelectedHotelForRooms,
 }) => {
     const [basicInfoError, setBasicInfoError] = useState('');
+    const [calendarRoomType, setCalendarRoomType] = useState(null);
     // Guards handleAddRoomType against firing twice for what the user
     // experiences as one click. React state (the existing-blank-draft
     // check inside handleAddRoomType) isn't enough on its own: two calls
@@ -1120,6 +1123,20 @@ const HostDashboardManageRoomsTab = ({
                                     />
                                   </div>
                                 </div>
+                                {selectedRoomType.id ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCalendarRoomType(selectedRoomType)}
+                                    className="mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
+                                  >
+                                    <CalendarIcon className="w-4 h-4" />
+                                    Manage availability calendar
+                                  </button>
+                                ) : (
+                                  <p className="mt-3 text-xs text-gray-500">
+                                    Save this room type first to open its day-by-day availability calendar.
+                                  </p>
+                                )}
                               </div>
 
                               {/* Save Button */}
@@ -1214,6 +1231,18 @@ const HostDashboardManageRoomsTab = ({
               </div>
             </div>
           )
+        )}
+
+        {calendarRoomType && (
+          <RoomAvailabilityCalendarModal
+            roomTypeId={calendarRoomType.id}
+            hotelId={calendarRoomType.hotel_id}
+            roomTypeName={calendarRoomType.name}
+            totalRooms={calendarRoomType.total_rooms || 1}
+            basePrice={calendarRoomType.base_price}
+            currency={calendarRoomType.currency || 'KES'}
+            onClose={() => setCalendarRoomType(null)}
+          />
         )}
       </div>
     );

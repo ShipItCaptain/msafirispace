@@ -820,6 +820,55 @@ def search_available_bnbs(request):
     return Response(serializer.data)
 
 
+class RoomAvailabilityListCreateView(generics.ListCreateAPIView):
+    """List and create availability entries for a hotel room type"""
+    serializer_class = RoomAvailabilitySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        room_type_id = self.kwargs['room_type_id']
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
+
+        queryset = RoomAvailability.objects.filter(room_type_id=room_type_id)
+
+        if start_date:
+            queryset = queryset.filter(date__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(date__lte=end_date)
+
+        return queryset.order_by('date')
+
+    def perform_create(self, serializer):
+        room_type_id = self.kwargs['room_type_id']
+        room_type = get_object_or_404(RoomType, pk=room_type_id)
+
+        if room_type.hotel.host != self.request.user:
+            raise PermissionDenied("You can only manage availability for your own hotel's room types")
+
+        serializer.save(room_type=room_type)
+
+
+class RoomAvailabilityDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Retrieve, update, or delete a room availability entry"""
+    serializer_class = RoomAvailabilitySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        room_type_id = self.kwargs['room_type_id']
+        return RoomAvailability.objects.filter(room_type_id=room_type_id)
+
+    def perform_update(self, serializer):
+        if serializer.instance.room_type.hotel.host != self.request.user:
+            raise PermissionDenied("You can only update availability for your own hotel's room types")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.room_type.hotel.host != self.request.user:
+            raise PermissionDenied("You can only delete availability for your own hotel's room types")
+        instance.delete()
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticatedOrReadOnly])
 def room_availability(request, room_type_id):
@@ -827,28 +876,28 @@ def room_availability(request, room_type_id):
     Get room availability for a specific room type
     """
     from datetime import datetime, timedelta
-    
+
     # Get query parameters
     start_date = request.query_params.get('start_date')
     end_date = request.query_params.get('end_date')
-    
+
     # Default to next 30 days if no dates provided
     if not start_date:
         start_date = datetime.now().date()
     else:
         start_date = datetime.strptime(start_date, '%Y-%m-%d').date()
-    
+
     if not end_date:
         end_date = start_date + timedelta(days=30)
     else:
         end_date = datetime.strptime(end_date, '%Y-%m-%d').date()
-    
+
     # Get availability for the date range
     availability = RoomAvailability.objects.filter(
         room_type_id=room_type_id,
         date__range=[start_date, end_date]
     ).order_by('date')
-    
+
     serializer = RoomAvailabilitySerializer(availability, many=True)
     return Response(serializer.data)
 

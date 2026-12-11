@@ -460,6 +460,28 @@ export const listingsAPI = {
     return response.data;
   },
 
+  // Room Availability calendar
+  getRoomAvailability: async (roomTypeId, params = {}) => {
+    const response = await api.get(`/listings/rooms/${roomTypeId}/availability/`, { params });
+    return response.data;
+  },
+  getRoomAvailabilityCalendar: async (roomTypeId, params = {}) => {
+    const response = await api.get(`/listings/rooms/${roomTypeId}/availability-calendar/`, { params });
+    return response.data;
+  },
+  createRoomAvailability: async (roomTypeId, availabilityData) => {
+    const response = await api.post(`/listings/rooms/${roomTypeId}/availability/`, availabilityData);
+    return response.data;
+  },
+  updateRoomAvailability: async (roomTypeId, availabilityId, availabilityData) => {
+    const response = await api.patch(`/listings/rooms/${roomTypeId}/availability/${availabilityId}/`, availabilityData);
+    return response.data;
+  },
+  deleteRoomAvailability: async (roomTypeId, availabilityId) => {
+    const response = await api.delete(`/listings/rooms/${roomTypeId}/availability/${availabilityId}/`);
+    return response.data;
+  },
+
   // Favorites
   getFavorites: async () => {
     const response = await api.get('/listings/favorites/');
