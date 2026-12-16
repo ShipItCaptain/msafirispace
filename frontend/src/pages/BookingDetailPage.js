@@ -13,9 +13,11 @@ import {
   XCircleIcon,
 } from '@heroicons/react/24/outline';
 import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
+import { IconBrandWhatsappFilled } from '@tabler/icons-react';
 import { bookingsAPI, reviewsAPI, getApiErrorDetails } from '../services/api';
 import PaymentModal from '../components/payment/PaymentModal';
 import MessageThread from '../components/messaging/MessageThread';
+import { whatsAppLink } from '../utils/whatsapp';
 import { toast } from 'react-hot-toast';
 
 const FALLBACK_IMAGE =
@@ -86,8 +88,6 @@ const BookingDetailPage = () => {
   const [copiedRef, setCopiedRef] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [priceOpen, setPriceOpen] = useState(false);
-  const [reviews, setReviews] = useState([]);
-  const [reviewStats, setReviewStats] = useState(null);
   const [selectedPaymentChoice, setSelectedPaymentChoice] = useState('online');
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewRating, setReviewRating] = useState(0);
@@ -132,30 +132,6 @@ const BookingDetailPage = () => {
   }, [id, reloadKey]);
 
   useEffect(() => {
-    const run = async () => {
-      const hotelId = booking?.hotel?.id;
-      const bnbId = booking?.bnb_listing?.id;
-      if (!hotelId && !bnbId) return;
-      try {
-        const [reviewsData, statsData] = hotelId
-          ? await Promise.all([
-              reviewsAPI.getHotelReviews(hotelId),
-              reviewsAPI.getHotelReviewStats(hotelId),
-            ])
-          : await Promise.all([
-              reviewsAPI.getBnBReviews(bnbId),
-              reviewsAPI.getBnBReviewStats(bnbId),
-            ]);
-        setReviews(Array.isArray(reviewsData) ? reviewsData : []);
-        setReviewStats(statsData || null);
-      } catch (_) {
-        // non-blocking
-      }
-    };
-    run();
-  }, [booking?.hotel?.id, booking?.bnb_listing?.id]);
-
-  useEffect(() => {
     if (!booking?.payment_method) return;
     setSelectedPaymentChoice(booking.payment_method);
   }, [booking?.payment_method]);
@@ -189,13 +165,6 @@ const BookingDetailPage = () => {
       }));
       setShowReviewForm(false);
       toast.success('Thanks for your review!');
-      const hotelId = booking?.hotel?.id;
-      const bnbId = booking?.bnb_listing?.id;
-      const [reviewsData, statsData] = hotelId
-        ? await Promise.all([reviewsAPI.getHotelReviews(hotelId), reviewsAPI.getHotelReviewStats(hotelId)])
-        : await Promise.all([reviewsAPI.getBnBReviews(bnbId), reviewsAPI.getBnBReviewStats(bnbId)]);
-      setReviews(Array.isArray(reviewsData) ? reviewsData : []);
-      setReviewStats(statsData || null);
     } catch (err) {
       const message =
         err?.response?.data?.non_field_errors?.[0] ||
@@ -462,6 +431,16 @@ const BookingDetailPage = () => {
   const canCompleteReservation =
     isHostApproved && selectedPaymentChoice === 'pay_at_premises' && booking.status === 'pending';
   const canCancel = booking.status === 'pending';
+  const isBnbBooking = Boolean(booking.bnb_listing);
+  const guestCount = Number(booking.num_adults || 0) + Number(booking.num_children || 0);
+  const whatsappHref = isBnbBooking
+    ? whatsAppLink(
+        booking.bnb_listing.host_phone,
+        `Hey, I made a reservation for ${stayTitle}${stayPlace ? ` in ${stayPlace}` : ''}, for ${guestCount} guest${
+          guestCount === 1 ? '' : 's'
+        }, ${nights} night${nights === 1 ? '' : 's'}. Kindly confirm the reservation for payment.`
+      )
+    : null;
   const isOnlineChoice = selectedPaymentChoice === 'online';
   const showStickyCta = canPayOnline || canCompleteReservation || canCancel;
   const dateLine = `${formatShortDate(booking.check_in)} – ${formatShortDate(booking.check_out)}${
@@ -637,15 +616,18 @@ const BookingDetailPage = () => {
           {thinProgress && (
             <ol className="mt-5 flex items-center gap-1" aria-label="Booking progress">
               {thinProgress.map((step) => (
-                <li key={step.id} className="flex-1 min-w-0" title={step.label}>
+                <li key={step.id} className="flex-1 min-w-0">
                   <span
                     className={`block h-1 w-full ${
                       step.done ? 'bg-red-600' : step.current ? 'bg-amber-400' : 'bg-gray-200'
                     }`}
                   />
-                  <span className="sr-only">
+                  <span
+                    className={`mt-1.5 block text-xs font-semibold truncate ${
+                      step.done || step.current ? 'opacity-90' : 'opacity-50'
+                    }`}
+                  >
                     {step.label}
-                    {step.done ? ' done' : step.current ? ' current' : ' upcoming'}
                   </span>
                 </li>
               ))}
@@ -698,7 +680,7 @@ const BookingDetailPage = () => {
 
             <section className="bg-white border border-gray-200 p-5">
               <h2 className="text-base font-semibold text-gray-900 mb-4">Your trip</h2>
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className={`grid gap-4 text-sm ${isBnbBooking ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 <div>
                   <p className="text-gray-500">Check-in</p>
                   <p className="mt-0.5 font-medium text-gray-900">{formatDate(booking.check_in)}</p>
@@ -707,6 +689,14 @@ const BookingDetailPage = () => {
                   <p className="text-gray-500">Check-out</p>
                   <p className="mt-0.5 font-medium text-gray-900">{formatDate(booking.check_out)}</p>
                 </div>
+                {isBnbBooking && (
+                  <div>
+                    <p className="text-gray-500">Total</p>
+                    <p className="mt-0.5 font-semibold text-gray-900">
+                      {formatMoney(booking.currency, totalAmount)}
+                    </p>
+                  </div>
+                )}
                 <div>
                   <p className="text-gray-500">Guests</p>
                   <p className="mt-0.5 font-medium text-gray-900">
@@ -716,12 +706,19 @@ const BookingDetailPage = () => {
                       : ''}
                   </p>
                 </div>
-                <div>
-                  <p className="text-gray-500">Total</p>
-                  <p className="mt-0.5 font-semibold text-gray-900">
-                    {formatMoney(booking.currency, totalAmount)}
-                  </p>
-                </div>
+                {isBnbBooking ? (
+                  <div>
+                    <p className="text-gray-500">Nights</p>
+                    <p className="mt-0.5 font-medium text-gray-900">{nights}</p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-gray-500">Total</p>
+                    <p className="mt-0.5 font-semibold text-gray-900">
+                      {formatMoney(booking.currency, totalAmount)}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {booking.special_requests && (
@@ -768,60 +765,63 @@ const BookingDetailPage = () => {
               </section>
             )}
 
-            {/* Phase 4 quiet price disclosure */}
-            <section className="bg-white border border-gray-200">
-              <button
-                type="button"
-                onClick={() => setPriceOpen((open) => !open)}
-                className="w-full flex items-center justify-between px-5 py-4 text-left"
-                aria-expanded={priceOpen}
-              >
-                <span className="text-base font-semibold text-gray-900">Price details</span>
-                <ChevronDownIcon
-                  className={`w-5 h-5 text-gray-500 transition-transform ${priceOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-              {priceOpen && (
-                <div className="px-5 pb-5 space-y-2 text-sm border-t border-gray-100 pt-4">
-                  {hasMultipleRoomItems ? (
-                    booking.items.map((item) => (
-                      <div className="flex justify-between gap-3" key={item.id}>
+            {/* Phase 4 quiet price disclosure -- skipped when Total already
+                says it all (flat BnB stay, no fees, no deposit) */}
+            {(hasMultipleRoomItems || serviceAndFees > 0 || depositAmount > 0) && (
+              <section className="bg-white border border-gray-200">
+                <button
+                  type="button"
+                  onClick={() => setPriceOpen((open) => !open)}
+                  className="w-full flex items-center justify-between px-5 py-4 text-left"
+                  aria-expanded={priceOpen}
+                >
+                  <span className="text-base font-semibold text-gray-900">Price details</span>
+                  <ChevronDownIcon
+                    className={`w-5 h-5 text-gray-500 transition-transform ${priceOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {priceOpen && (
+                  <div className="px-5 pb-5 space-y-2 text-sm border-t border-gray-100 pt-4">
+                    {hasMultipleRoomItems ? (
+                      booking.items.map((item) => (
+                        <div className="flex justify-between gap-3" key={item.id}>
+                          <span className="text-gray-600">
+                            {item.quantity}× {item.room_type_name} (
+                            {formatMoney(booking.currency, item.nightly_price)} × {nights} night
+                            {nights === 1 ? '' : 's'})
+                          </span>
+                          <span className="text-gray-900 whitespace-nowrap">
+                            {formatMoney(booking.currency, item.subtotal)}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="flex justify-between gap-3">
                         <span className="text-gray-600">
-                          {item.quantity}× {item.room_type_name} (
-                          {formatMoney(booking.currency, item.nightly_price)} × {nights} night
-                          {nights === 1 ? '' : 's'})
+                          {formatMoney(booking.currency, booking.nightly_price)} × {nights} night
+                          {nights === 1 ? '' : 's'}
                         </span>
-                        <span className="text-gray-900 whitespace-nowrap">
-                          {formatMoney(booking.currency, item.subtotal)}
-                        </span>
+                        <span className="text-gray-900">{formatMoney(booking.currency, roomSubtotal)}</span>
                       </div>
-                    ))
-                  ) : (
+                    )}
                     <div className="flex justify-between gap-3">
-                      <span className="text-gray-600">
-                        {formatMoney(booking.currency, booking.nightly_price)} × {nights} night
-                        {nights === 1 ? '' : 's'}
-                      </span>
-                      <span className="text-gray-900">{formatMoney(booking.currency, roomSubtotal)}</span>
+                      <span className="text-gray-600">Service and fees</span>
+                      <span className="text-gray-900">{formatMoney(booking.currency, serviceAndFees)}</span>
                     </div>
-                  )}
-                  <div className="flex justify-between gap-3">
-                    <span className="text-gray-600">Service and fees</span>
-                    <span className="text-gray-900">{formatMoney(booking.currency, serviceAndFees)}</span>
-                  </div>
-                  {depositAmount > 0 && (
-                    <div className="flex justify-between gap-3">
-                      <span className="text-gray-600">Deposit</span>
-                      <span className="text-gray-900">{formatMoney(booking.currency, depositAmount)}</span>
+                    {depositAmount > 0 && (
+                      <div className="flex justify-between gap-3">
+                        <span className="text-gray-600">Deposit</span>
+                        <span className="text-gray-900">{formatMoney(booking.currency, depositAmount)}</span>
+                      </div>
+                    )}
+                    <div className="border-t border-gray-200 mt-3 pt-3 flex justify-between font-semibold text-gray-900">
+                      <span>Total</span>
+                      <span>{formatMoney(booking.currency, totalAmount)}</span>
                     </div>
-                  )}
-                  <div className="border-t border-gray-200 mt-3 pt-3 flex justify-between font-semibold text-gray-900">
-                    <span>Total</span>
-                    <span>{formatMoney(booking.currency, totalAmount)}</span>
                   </div>
-                </div>
-              )}
-            </section>
+                )}
+              </section>
+            )}
 
             {(booking.hotel || booking.bnb_listing) && (booking.review || canWriteReview) && (
               <section className="bg-white border border-gray-200 p-5">
@@ -908,35 +908,7 @@ const BookingDetailPage = () => {
               </section>
             )}
 
-            {(booking.hotel || booking.bnb_listing) && reviewStats && (
-              <section className="bg-white border border-gray-200 p-5">
-                <h2 className="text-base font-semibold text-gray-900 mb-2">Recent feedback</h2>
-                <p className="text-sm text-gray-600 mb-3">
-                  Average{' '}
-                  <span className="font-semibold text-gray-900">{reviewStats.average_rating || '—'}</span> ·{' '}
-                  {reviewStats.total_reviews || 0} reviews
-                </p>
-                {reviews.length > 0 ? (
-                  <div className="space-y-3">
-                    {reviews.slice(0, 2).map((review) => (
-                      <div key={review.id} className="border-t border-gray-100 pt-3 first:border-0 first:pt-0">
-                        <p className="text-sm font-semibold text-gray-900">
-                          {review.traveler_name || 'Anonymous'}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {new Date(review.created_at).toLocaleDateString()}
-                        </p>
-                        <p className="text-sm text-gray-700 mt-1">{review.comment}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500">No recent reviews available.</p>
-                )}
-              </section>
-            )}
-
-            <MessageThread bookingId={booking.id} />
+            {isBnbBooking && whatsappHref ? null : <MessageThread bookingId={booking.id} />}
           </div>
 
           {/* Actions column */}
@@ -1030,6 +1002,18 @@ const BookingDetailPage = () => {
               >
                 Pay {formatMoney(booking.currency, totalAmount)}
               </button>
+            )}
+
+            {isBnbBooking && whatsappHref && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 border border-gray-300 text-gray-800 py-2.5 px-4 font-medium hover:bg-gray-50"
+              >
+                <IconBrandWhatsappFilled className="w-4 h-4 text-[#25D366]" />
+                Message host on WhatsApp
+              </a>
             )}
 
             {canCancel && (

@@ -23,21 +23,13 @@ import InfoCard from '../components/common/InfoCard';
 import StayFactRow from '../components/common/StayFactRow';
 import AmenityList from '../components/common/AmenityList';
 import TruncatedText from '../components/common/TruncatedText';
+import { whatsAppLink } from '../utils/whatsapp';
 
 const FALLBACK_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="100%" height="100%" fill="%23e5e7eb"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%236b7280" font-family="Arial" font-size="34">No image available</text></svg>';
 
 const onImageError = (e) => {
   e.currentTarget.onerror = null;
   e.currentTarget.src = FALLBACK_IMAGE;
-};
-
-// Builds a wa.me link from a Kenyan-style number (07..., +2547..., 2547...)
-// so "Message on WhatsApp" opens a chat with the host's real number directly.
-const whatsAppLink = (phone, message) => {
-  const digits = (phone || '').replace(/[^\d]/g, '');
-  if (!digits) return null;
-  const withCountryCode = digits.startsWith('0') ? `254${digits.slice(1)}` : digits;
-  return `https://wa.me/${withCountryCode}?text=${encodeURIComponent(message)}`;
 };
 
 const BnBDetailPage = () => {
