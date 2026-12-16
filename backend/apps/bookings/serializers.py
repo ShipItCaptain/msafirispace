@@ -316,8 +316,7 @@ class BookingSerializer(serializers.ModelSerializer):
                 validated_data['nightly_price'] = bnb_listing.price_per_night
             if 'currency' not in validated_data:
                 validated_data['currency'] = bnb_listing.currency or 'KES'
-            if 'cleaning_fee' not in validated_data:
-                validated_data['cleaning_fee'] = bnb_listing.cleaning_fee
+            # Cleaning fee is deferred for now -- see docs/DEFERRED_LISTING_FEES.md
             if 'deposit_amount' not in validated_data:
                 validated_data['deposit_amount'] = bnb_listing.security_deposit
             validated_data['cancellation_policy'] = bnb_listing.cancellation_policy

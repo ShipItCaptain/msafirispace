@@ -10,7 +10,6 @@ const PricingSection = ({ listing, onUpdated }) => {
 
   const [form, setForm] = useState({
     price_per_night: listing.price_per_night || '',
-    cleaning_fee: optionalMoney(listing.cleaning_fee),
     security_deposit: optionalMoney(listing.security_deposit),
     minimum_nights: listing.minimum_nights || 1,
     maximum_nights: listing.maximum_nights || 30,
@@ -24,9 +23,7 @@ const PricingSection = ({ listing, onUpdated }) => {
   });
   const [saving, setSaving] = useState(false);
   const [applyToAll, setApplyToAll] = useState(false);
-  const [showExtras, setShowExtras] = useState(
-    Boolean(Number(listing.cleaning_fee) || Number(listing.security_deposit))
-  );
+  const [showExtras, setShowExtras] = useState(Boolean(Number(listing.security_deposit)));
 
   const set = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
   const selectOnFocus = (e) => e.target.select();
@@ -36,7 +33,6 @@ const PricingSection = ({ listing, onUpdated }) => {
     try {
       const updated = await bnbAPI.update(listing.id, {
         price_per_night: parseFloat(form.price_per_night) || 0,
-        cleaning_fee: parseFloat(form.cleaning_fee) || 0,
         security_deposit: parseFloat(form.security_deposit) || 0,
         minimum_nights: parseInt(form.minimum_nights, 10) || 1,
         maximum_nights: parseInt(form.maximum_nights, 10) || 30,

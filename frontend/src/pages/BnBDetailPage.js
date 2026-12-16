@@ -309,7 +309,6 @@ const BnBDetailPage = () => {
     || listing.children_allowed !== undefined;
 
   const nightlyPrice = Number(listing.price_per_night || 0);
-  const cleaningFee = Number(listing.cleaning_fee || 0);
   const securityDeposit = Number(listing.security_deposit || 0);
   const maxGuests = Number(listing.max_guests || 0);
   const minNights = Number(listing.minimum_nights || 1);
@@ -326,9 +325,8 @@ const BnBDetailPage = () => {
   const belowMinNights = isDateRangeValid && nights < minNights;
   const aboveMaxNights = isDateRangeValid && nights > maxNights;
 
-  const serviceFee = isDateRangeValid ? Math.round(nightlyPrice * nights * 0.08) : 0;
   const accommodationTotal = isDateRangeValid ? nightlyPrice * nights : 0;
-  const estimatedTotal = accommodationTotal + cleaningFee + serviceFee;
+  const estimatedTotal = accommodationTotal;
   const canSubmitBooking = Boolean(
     checkIn &&
     checkOut &&
@@ -783,22 +781,6 @@ const BnBDetailPage = () => {
                       </span>
                       <span className="text-gray-900">{formatCurrency(accommodationTotal)}</span>
                     </div>
-                    {cleaningFee > 0 && (
-                      <div className="flex justify-between gap-3">
-                        <span className="text-gray-500 underline decoration-ink-muted/30 underline-offset-2">
-                          Cleaning fee
-                        </span>
-                        <span className="text-gray-900">{formatCurrency(cleaningFee)}</span>
-                      </div>
-                    )}
-                    {serviceFee > 0 && (
-                      <div className="flex justify-between gap-3">
-                        <span className="text-gray-500 underline decoration-ink-muted/30 underline-offset-2">
-                          Service fee
-                        </span>
-                        <span className="text-gray-900">{formatCurrency(serviceFee)}</span>
-                      </div>
-                    )}
                     {securityDeposit > 0 && (
                       <div className="flex justify-between gap-3 text-xs text-gray-500">
                         <span>Refundable security deposit</span>

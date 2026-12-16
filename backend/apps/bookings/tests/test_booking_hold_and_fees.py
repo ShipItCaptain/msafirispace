@@ -50,7 +50,9 @@ def _book(client, listing, check_in, check_out, guest_email):
 
 
 @pytest.mark.django_db
-def test_booking_total_includes_cleaning_fee_and_shows_deposit_separately():
+def test_booking_total_excludes_cleaning_fee_and_shows_deposit_separately():
+    # Cleaning fee is deferred for now -- see docs/DEFERRED_LISTING_FEES.md.
+    # A listing's cleaning_fee is ignored at booking time even if set.
     host = _create_user('host1@example.com', 'host1')
     traveler = _create_user('guest1@example.com', 'guest1')
     listing = _create_bnb(host)
@@ -62,8 +64,8 @@ def test_booking_total_includes_cleaning_fee_and_shows_deposit_separately():
     response = _book(client, listing, check_in, check_out, traveler.email)
 
     assert response.status_code == 201, response.data
-    assert Decimal(response.data['cleaning_fee']) == Decimal('1500.00')
-    assert Decimal(response.data['total_amount']) == Decimal('5000.00') * 3 + Decimal('1500.00')
+    assert Decimal(response.data['cleaning_fee']) == Decimal('0.00')
+    assert Decimal(response.data['total_amount']) == Decimal('5000.00') * 3
     assert Decimal(response.data['deposit_amount']) == Decimal('3000.00')
 
 
