@@ -14,7 +14,7 @@ import { bnbAPI, bookingsAPI, getApiErrorDetails, reviewsAPI } from '../services
 import { useAuth } from '../hooks/useAuth';
 import { toast } from 'react-hot-toast';
 import { StarIcon } from '@heroicons/react/24/solid';
-import { IconDoor, IconBath, IconBed, IconUsers, IconBrandWhatsappFilled } from '@tabler/icons-react';
+import { IconDoor, IconBath, IconBed, IconUsers } from '@tabler/icons-react';
 import { useFavorites } from '../contexts/FavoritesContext';
 import SEO from '../components/common/SEO';
 import ImageLightbox from '../components/common/ImageLightbox';
@@ -23,7 +23,6 @@ import InfoCard from '../components/common/InfoCard';
 import StayFactRow from '../components/common/StayFactRow';
 import AmenityList from '../components/common/AmenityList';
 import TruncatedText from '../components/common/TruncatedText';
-import { whatsAppLink } from '../utils/whatsapp';
 
 const FALLBACK_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="100%" height="100%" fill="%23e5e7eb"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%236b7280" font-family="Arial" font-size="34">No image available</text></svg>';
 
@@ -800,21 +799,6 @@ const BnBDetailPage = () => {
                     ? 'You won’t be charged yet'
                     : 'You’ll log in to complete this reservation · You won’t be charged yet'}
                 </p>
-
-                {listing.host_phone && (
-                  <a
-                    href={whatsAppLink(
-                      listing.host_phone,
-                      `Hi! I have a question about "${listing.title}" on Msafiri Space.`
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 w-full flex items-center justify-center gap-2 border border-gray-300 text-gray-800 py-2.5 px-4 rounded-lg text-sm font-semibold hover:bg-gray-50 transition-colors"
-                  >
-                    <IconBrandWhatsappFilled className="w-4 h-4 text-[#25D366]" />
-                    Message host on WhatsApp
-                  </a>
-                )}
               </div>
             </motion.div>
           </div>

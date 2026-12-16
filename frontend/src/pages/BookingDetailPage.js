@@ -636,8 +636,10 @@ const BookingDetailPage = () => {
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
-          {/* Phase 3 trip facts */}
-          <div className="lg:col-span-3 space-y-6">
+          {/* Phase 3 trip facts -- full width (no separate actions column)
+              while waiting on the host: nothing in the actions column needs
+              its own rail at that stage, so it just stacks underneath. */}
+          <div className={`${isHostPending ? 'lg:col-span-5 max-w-2xl mx-auto w-full' : 'lg:col-span-3'} space-y-6`}>
             <section className="bg-white border border-gray-200 overflow-hidden">
               {stayLink ? (
                 <Link to={stayLink} className="block group">
@@ -912,7 +914,7 @@ const BookingDetailPage = () => {
           </div>
 
           {/* Actions column */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className={`${isHostPending ? 'lg:col-span-5 max-w-2xl mx-auto w-full' : 'lg:col-span-2'} space-y-4`}>
             {needsPaymentChoice && (
               <section className="bg-white border border-gray-200 p-5">
                 <h3 className="text-lg font-semibold text-gray-900">Payment Choice</h3>
@@ -1009,10 +1011,16 @@ const BookingDetailPage = () => {
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 border border-gray-300 text-gray-800 py-2.5 px-4 font-medium hover:bg-gray-50"
+                className="w-full flex items-center gap-3 border border-gray-200 bg-white py-3 px-4 hover:bg-gray-50"
               >
-                <IconBrandWhatsappFilled className="w-4 h-4 text-[#25D366]" />
-                Message host on WhatsApp
+                <span className="flex-shrink-0 w-8 h-8 rounded-full bg-green-50 flex items-center justify-center">
+                  <IconBrandWhatsappFilled className="w-4 h-4 text-[#25D366]" />
+                </span>
+                <span className="flex-1 min-w-0 text-left">
+                  <span className="block font-semibold text-gray-900 text-sm">Message host on WhatsApp</span>
+                  <span className="block text-xs text-gray-500">Pre-filled with your reservation</span>
+                </span>
+                <span className="text-gray-400">&rsaquo;</span>
               </a>
             )}
 
@@ -1020,7 +1028,7 @@ const BookingDetailPage = () => {
               <button
                 type="button"
                 onClick={openCancelModal}
-                className="w-full border border-gray-300 text-gray-700 py-2.5 px-4 font-medium hover:bg-gray-50"
+                className="w-full border-2 border-red-600 text-red-600 py-2.5 px-4 font-semibold hover:bg-red-50"
               >
                 Cancel request
               </button>
