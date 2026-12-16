@@ -115,6 +115,13 @@ class BookingSerializer(serializers.ModelSerializer):
                 "Cannot specify both room_type_id and bnb_listing_id. Please choose one."
             )
 
+        # BnB hosts pay out faster and with less risk when a guest pays
+        # online up front -- pay-at-property is a hotel-only option.
+        if bnb_listing_id and attrs.get('payment_method') == Booking.PaymentMethod.PAY_AT_PREMISES:
+            raise serializers.ValidationError({
+                'payment_method': 'Pay at the property is not available for BnB stays -- pay online to confirm.'
+            })
+
         check_in = attrs.get('check_in', instance.check_in if instance else None)
         check_out = attrs.get('check_out', instance.check_out if instance else None)
         if check_in and check_out and check_in >= check_out:
@@ -319,6 +326,11 @@ class BookingSerializer(serializers.ModelSerializer):
             # Cleaning fee is deferred for now -- see docs/DEFERRED_LISTING_FEES.md
             if 'deposit_amount' not in validated_data:
                 validated_data['deposit_amount'] = bnb_listing.security_deposit
+            # Pay-at-property isn't offered for BnB stays (see validate()
+            # above) -- an omitted payment_method would otherwise fall back
+            # to the model's PAY_AT_PREMISES default.
+            if 'payment_method' not in validated_data:
+                validated_data['payment_method'] = Booking.PaymentMethod.ONLINE
             validated_data['cancellation_policy'] = bnb_listing.cancellation_policy
             validated_data['cancellation_cutoff_days'] = bnb_listing.cancellation_cutoff_days
             validated_data['cancellation_second_cutoff_days'] = bnb_listing.cancellation_second_cutoff_days

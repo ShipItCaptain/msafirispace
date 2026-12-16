@@ -990,11 +990,16 @@ const BookingDetailPage = () => {
           <div className={`${isHostPending ? 'lg:col-span-5 max-w-2xl mx-auto w-full' : 'lg:col-span-2'} space-y-4`}>
             {needsPaymentChoice && (
               <section className="bg-white border border-gray-200 p-5">
-                <h3 className="text-lg font-semibold text-gray-900">Payment Choice</h3>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {isBnbBooking ? 'Confirm your stay' : 'Payment Choice'}
+                </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  The host confirmed this is available. Choose how you want to pay.
+                  {isBnbBooking
+                    ? 'The host approved your dates. Pay online to confirm.'
+                    : 'The host confirmed this is available. Choose how you want to pay.'}
                 </p>
 
+                {!isBnbBooking && (
                 <div className="mt-4 space-y-3">
                   <label
                     className={`flex gap-3 border p-4 cursor-pointer ${
@@ -1040,6 +1045,7 @@ const BookingDetailPage = () => {
                     </span>
                   </label>
                 </div>
+                )}
 
                 {isSavingPaymentChoice && (
                   <p className="mt-3 text-sm text-gray-500">Saving your payment choice…</p>

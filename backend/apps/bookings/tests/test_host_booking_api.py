@@ -321,6 +321,69 @@ def test_hotel_booking_pay_at_hotel_stays_unpaid_and_pending(user_model):
 
 
 @pytest.mark.django_db
+def test_bnb_booking_rejects_pay_at_premises(user_model):
+    # Pay-at-property isn't offered for BnB stays -- hosts prefer guests
+    # pay online up front. Hotel bookings are unaffected (see the test above).
+    host = _create_user(user_model, 'host_bnb_pay', 'hostbnbpay@example.com')
+    traveler = _create_user(user_model, 'trav_bnb_pay', 'travbnbpay@example.com')
+    bnb = _create_bnb(host)
+
+    client = APIClient()
+    client.force_authenticate(user=traveler)
+
+    check_in = date.today() + timedelta(days=6)
+    check_out = check_in + timedelta(days=1)
+    response = client.post(
+        '/api/v1/bookings/',
+        {
+            'bnb_listing_id': bnb.id,
+            'check_in': check_in.isoformat(),
+            'check_out': check_out.isoformat(),
+            'num_adults': 1,
+            'guest_full_name': 'Traveler BnB Pay',
+            'guest_email': traveler.email,
+            'payment_method': 'pay_at_premises',
+        },
+        format='json',
+    )
+
+    assert response.status_code == 400, response.data
+    assert 'payment_method' in response.data
+
+
+@pytest.mark.django_db
+def test_bnb_booking_without_payment_method_defaults_to_online(user_model):
+    # The Booking model's own field default is pay_at_premises (needed for
+    # hotels); a BnB booking must not silently inherit that when the
+    # frontend omits payment_method.
+    host = _create_user(user_model, 'host_bnb_default', 'hostbnbdefault@example.com')
+    traveler = _create_user(user_model, 'trav_bnb_default', 'travbnbdefault@example.com')
+    bnb = _create_bnb(host)
+
+    client = APIClient()
+    client.force_authenticate(user=traveler)
+
+    check_in = date.today() + timedelta(days=6)
+    check_out = check_in + timedelta(days=1)
+    response = client.post(
+        '/api/v1/bookings/',
+        {
+            'bnb_listing_id': bnb.id,
+            'check_in': check_in.isoformat(),
+            'check_out': check_out.isoformat(),
+            'num_adults': 1,
+            'guest_full_name': 'Traveler BnB Default',
+            'guest_email': traveler.email,
+        },
+        format='json',
+    )
+
+    assert response.status_code == 201, response.data
+    booking = Booking.objects.get(pk=response.data['id'])
+    assert booking.payment_method == Booking.PaymentMethod.ONLINE
+
+
+@pytest.mark.django_db
 def test_host_declining_pending_booking_frees_it_up_for_other_guests(user_model):
     host = _create_user(user_model, 'host_decline', 'hostdecline@example.com')
     traveler = _create_user(user_model, 'trav_decline', 'travdecline@example.com')

@@ -212,14 +212,21 @@ describe('Critical booking flows', () => {
     ).toBe(false);
   });
 
-  it('shows payment choice and confirms pay-at-premises once host approves', async () => {
-    bookingsAPI.getBooking.mockResolvedValue({
+  it('shows payment choice and confirms pay-at-premises once host approves (hotel booking)', async () => {
+    // Pay-at-premises is a hotel-only option now (BnB stays require paying
+    // online), so this flow is exercised against a hotel-shaped booking.
+    const hotelBooking = {
       ...baseBooking,
+      bnb_listing: undefined,
+      hotel: { id: 21, name: 'Savannah Hotel', city: 'Wote', country: 'Kenya', address: 'Wote, Makueni' },
+    };
+    bookingsAPI.getBooking.mockResolvedValue({
+      ...hotelBooking,
       status: 'pending',
       host_approval_status: 'approved',
     });
     bookingsAPI.confirmPayAtPremises.mockResolvedValue({
-      ...baseBooking,
+      ...hotelBooking,
       status: 'confirmed',
       host_approval_status: 'approved',
     });
@@ -250,6 +257,33 @@ describe('Critical booking flows', () => {
     // unmounted tree.
     await harness.settle();
     expect(container.textContent).toContain('Reservation confirmed');
+  });
+
+  it('never offers pay-at-property for a BnB booking once host approves', async () => {
+    bookingsAPI.getBooking.mockResolvedValue({
+      ...baseBooking,
+      payment_method: 'online',
+      payment_status: 'pending_payment',
+      status: 'pending',
+      host_approval_status: 'approved',
+    });
+
+    harness.render(
+      <MemoryRouter initialEntries={['/booking/10']} future={routerFutureFlags}>
+        <Routes>
+          <Route path="/booking/:id" element={<BookingDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitForCondition(() => container.textContent.includes('Confirm your stay'));
+    expect(container.textContent).not.toContain('Pay at the property');
+    expect(
+      Array.from(container.querySelectorAll('button')).some((btn) => btn.textContent.includes('Complete Reservation'))
+    ).toBe(false);
+    expect(
+      Array.from(container.querySelectorAll('button')).some((btn) => btn.textContent.startsWith('Pay KES'))
+    ).toBe(true);
   });
 
   it('offers a continue-searching CTA when the host declines availability', async () => {
