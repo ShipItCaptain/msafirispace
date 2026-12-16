@@ -8,20 +8,24 @@ import DealsSection from '../components/promotions/DealsSection';
 
 const DESTINATIONS = [
   {
+    // Giraffe with Nairobi's skyline behind it, Nairobi National Park
     name: 'Nairobi',
-    image: 'https://images.unsplash.com/photo-1611348524140-53c9a25263d6?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1634662101368-fa8021773862?auto=format&fit=crop&w=800&q=80',
   },
   {
+    // Camel ride on Mombasa's beach, a signature coastal-resort activity
     name: 'Mombasa',
-    image: 'https://images.unsplash.com/photo-1580060839134-75a5edca2e99?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1535349838154-27b18aa98c2d?auto=format&fit=crop&w=800&q=80',
   },
   {
+    // Fishermen on Lake Victoria, Kisumu
     name: 'Kisumu',
-    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1751561484224-71ecfb3086d9?auto=format&fit=crop&w=800&q=80',
   },
   {
+    // Diani Beach loungers and thatched shelters
     name: 'Diani',
-    image: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1706012955757-6c2048c32668?auto=format&fit=crop&w=800&q=80',
   },
 ];
 
