@@ -579,7 +579,11 @@ const BookingDetailPage = () => {
         </div>
 
         {/* Phase 2 state hero */}
-        <section className={`border px-5 py-5 mb-6 ${toneClasses[hero.tone]}`}>
+        <section
+          className={`border px-5 py-5 mb-6 ${toneClasses[hero.tone]} ${
+            isHostPending ? 'max-w-2xl mx-auto' : ''
+          }`}
+        >
           <div className="flex items-start gap-3">
             {(hero.tone === 'green' || successState) && (
               <CheckCircleIcon className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
@@ -588,7 +592,7 @@ const BookingDetailPage = () => {
             {hero.tone === 'red' && <ShieldCheckIcon className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />}
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{hero.title}</h1>
-              <p className="mt-1.5 text-sm opacity-90">{hero.body}</p>
+              {!isHostPending && <p className="mt-1.5 text-sm opacity-90">{hero.body}</p>}
 
               {successState && (
                 <div className="mt-3 text-sm font-medium">
