@@ -554,13 +554,16 @@ const BnBDetailPage = () => {
                 <SectionDivider />
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                   <h2 className="text-xl font-bold text-gray-900 mb-4">House Rules</h2>
-                  {houseRules.length > 0 && (
-                    <ul className="list-disc list-inside text-gray-900 text-sm space-y-1.5 mb-4">
-                      {displayedRules.map((rule) => (
-                        <li key={rule}>{rule}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <ul className="list-disc list-inside text-gray-900 text-sm space-y-1.5 mb-4">
+                    {displayedRules.map((rule) => (
+                      <li key={rule}>{rule}</li>
+                    ))}
+                    {policyItems.map((policy) => (
+                      <li key={policy.label}>
+                        {policy.label} {policy.allowed ? 'allowed' : 'not allowed'}
+                      </li>
+                    ))}
+                  </ul>
                   {houseRules.length > rulesPreview.length && (
                     <button
                       type="button"
@@ -573,20 +576,6 @@ const BnBDetailPage = () => {
                   {!showAllRules && extraRulesCount > 0 && (
                     <p className="mb-4 text-xs text-gray-500">+{extraRulesCount} more rule(s)</p>
                   )}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {policyItems.map((policy) => (
-                      <div
-                        key={policy.label}
-                        className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                          policy.allowed
-                            ? 'bg-emerald-50 border-emerald-100 text-emerald-700'
-                            : 'bg-gray-50 border-gray-200 text-gray-700'
-                        }`}
-                      >
-                        {policy.label}: {policy.allowed ? 'Allowed' : 'Not allowed'}
-                      </div>
-                    ))}
-                  </div>
                 </motion.div>
               </>
             )}
