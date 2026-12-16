@@ -12,7 +12,7 @@ import {
   StarIcon as StarIconOutline,
   XCircleIcon,
 } from '@heroicons/react/24/outline';
-import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
+import { CheckIcon, StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
 import { IconBrandWhatsappFilled } from '@tabler/icons-react';
 import { bookingsAPI, reviewsAPI, getApiErrorDetails } from '../services/api';
 import PaymentModal from '../components/payment/PaymentModal';
@@ -614,22 +614,38 @@ const BookingDetailPage = () => {
           </div>
 
           {thinProgress && (
-            <ol className="mt-5 flex items-center gap-1" aria-label="Booking progress">
-              {thinProgress.map((step) => (
-                <li key={step.id} className="flex-1 min-w-0">
-                  <span
-                    className={`block h-1 w-full ${
-                      step.done ? 'bg-red-600' : step.current ? 'bg-amber-400' : 'bg-gray-200'
-                    }`}
-                  />
-                  <span
-                    className={`mt-1.5 block text-xs font-semibold truncate ${
-                      step.done || step.current ? 'opacity-90' : 'opacity-50'
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                </li>
+            <ol className="mt-5 flex items-center" aria-label="Booking progress">
+              {thinProgress.map((step, index) => (
+                <React.Fragment key={step.id}>
+                  {index > 0 && (
+                    <li
+                      className={`flex-1 h-0.5 min-w-[1.5rem] ${
+                        thinProgress[index - 1].done ? 'bg-red-600' : 'bg-gray-200'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <li className="flex-shrink-0 flex flex-col items-center gap-1.5">
+                    <span
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border-2 ${
+                        step.done
+                          ? 'bg-red-600 border-red-600 text-white'
+                          : step.current
+                            ? 'bg-amber-50 border-amber-500 text-amber-700'
+                            : 'bg-white border-gray-300 text-gray-400'
+                      }`}
+                    >
+                      {step.done ? <CheckIcon className="w-3.5 h-3.5" /> : index + 1}
+                    </span>
+                    <span
+                      className={`text-xs font-semibold whitespace-nowrap ${
+                        step.done || step.current ? 'opacity-90' : 'opacity-50'
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                  </li>
+                </React.Fragment>
               ))}
             </ol>
           )}
