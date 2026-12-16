@@ -5,7 +5,6 @@ import {
   CheckCircleIcon,
   ChevronDownIcon,
   ClipboardDocumentIcon,
-  ClockIcon,
   EllipsisHorizontalIcon,
   MapPinIcon,
   ShieldCheckIcon,
@@ -535,52 +534,53 @@ const BookingDetailPage = () => {
             Trips
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              className="p-2 border border-gray-300 text-gray-700 hover:bg-gray-50"
-              aria-label="More actions"
-              aria-expanded={menuOpen}
-            >
-              <EllipsisHorizontalIcon className="w-5 h-5" />
-            </button>
-            {menuOpen && (
-              <div className="absolute right-0 mt-1 w-52 bg-white border border-gray-200 shadow-sm z-20 py-1">
-                <button
-                  type="button"
-                  onClick={handleCopyBookingRef}
-                  className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2"
-                >
-                  <ClipboardDocumentIcon className="w-4 h-4" />
-                  {copiedRef ? 'Copied!' : 'Copy booking ref'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadCalendar}
-                  className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                >
-                  Add to calendar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate('/dashboard', { state: { initialTab: 'bookings' } });
-                  }}
-                  className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-                >
-                  View All My Bookings
-                </button>
-              </div>
-            )}
-          </div>
+          {!isHostPending && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((open) => !open)}
+                className="p-2 border border-gray-300 text-gray-700 hover:bg-gray-50"
+                aria-label="More actions"
+                aria-expanded={menuOpen}
+              >
+                <EllipsisHorizontalIcon className="w-5 h-5" />
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 mt-1 w-52 bg-white border border-gray-200 shadow-sm z-20 py-1">
+                  <button
+                    type="button"
+                    onClick={handleCopyBookingRef}
+                    className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 inline-flex items-center gap-2"
+                  >
+                    <ClipboardDocumentIcon className="w-4 h-4" />
+                    {copiedRef ? 'Copied!' : 'Copy booking ref'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadCalendar}
+                    className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    Add to calendar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate('/dashboard', { state: { initialTab: 'bookings' } });
+                    }}
+                    className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    View All My Bookings
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Phase 2 state hero */}
         <section className={`border px-5 py-5 mb-6 ${toneClasses[hero.tone]}`}>
           <div className="flex items-start gap-3">
-            {hero.tone === 'amber' && <ClockIcon className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />}
             {(hero.tone === 'green' || successState) && (
               <CheckCircleIcon className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
             )}
@@ -652,46 +652,102 @@ const BookingDetailPage = () => {
               while waiting on the host: nothing in the actions column needs
               its own rail at that stage, so it just stacks underneath. */}
           <div className={`${isHostPending ? 'lg:col-span-5 max-w-2xl mx-auto w-full' : 'lg:col-span-3'} space-y-6`}>
-            <section className="bg-white border border-gray-200 overflow-hidden">
-              {stayLink ? (
-                <Link to={stayLink} className="block group">
-                  <div className="aspect-[16/9] bg-gray-100">
-                    <img
-                      src={stayImage}
-                      alt=""
-                      className="w-full h-full object-cover group-hover:opacity-95 transition-opacity"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = FALLBACK_IMAGE;
-                      }}
-                    />
-                  </div>
-                  <div className="p-5">
-                    <h2 className="text-lg font-semibold text-gray-900 group-hover:underline">{stayTitle}</h2>
+            {isHostPending ? (
+              <section className="bg-white border border-gray-200">
+                <div className="flex items-center gap-4 p-5">
+                  <img
+                    src={stayImage}
+                    alt=""
+                    className="w-20 h-20 rounded-lg object-cover flex-shrink-0 bg-gray-100"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = FALLBACK_IMAGE;
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-gray-900">{stayTitle}</h2>
                     {stayPlace && (
                       <p className="mt-1 text-sm text-gray-500 inline-flex items-center gap-1">
                         <MapPinIcon className="w-4 h-4" />
                         {stayPlace}
                       </p>
                     )}
-                    {(isConfirmed || isCompleted) && stayAddress && (
-                      <p className="mt-1 text-sm text-gray-600 line-clamp-2">{stayAddress}</p>
-                    )}
-                  </div>
-                </Link>
-              ) : (
-                <div>
-                  <div className="aspect-[16/9] bg-gray-100">
-                    <img src={stayImage} alt="" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-5">
-                    <h2 className="text-lg font-semibold text-gray-900">{stayTitle}</h2>
-                    {stayPlace && <p className="mt-1 text-sm text-gray-500">{stayPlace}</p>}
                   </div>
                 </div>
-              )}
-            </section>
 
+                <div className="grid grid-cols-3 gap-4 text-sm border-t border-gray-100 p-5">
+                  <div>
+                    <p className="text-gray-500">Check-in</p>
+                    <p className="mt-0.5 font-medium text-gray-900">{formatDate(booking.check_in)}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-500">Check-out</p>
+                    <p className="mt-0.5 font-medium text-gray-900">{formatDate(booking.check_out)}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-500">Total</p>
+                    <p className="mt-0.5 font-semibold text-gray-900">
+                      {formatMoney(booking.currency, totalAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-500">Guests</p>
+                    <p className="mt-0.5 font-medium text-gray-900">
+                      {booking.num_adults} adult{booking.num_adults !== 1 ? 's' : ''}
+                      {booking.num_children
+                        ? `, ${booking.num_children} child${booking.num_children !== 1 ? 'ren' : ''}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-500">Nights</p>
+                    <p className="mt-0.5 font-medium text-gray-900">{nights}</p>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section className="bg-white border border-gray-200 overflow-hidden">
+                {stayLink ? (
+                  <Link to={stayLink} className="block group">
+                    <div className="aspect-[16/9] bg-gray-100">
+                      <img
+                        src={stayImage}
+                        alt=""
+                        className="w-full h-full object-cover group-hover:opacity-95 transition-opacity"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = FALLBACK_IMAGE;
+                        }}
+                      />
+                    </div>
+                    <div className="p-5">
+                      <h2 className="text-lg font-semibold text-gray-900 group-hover:underline">{stayTitle}</h2>
+                      {stayPlace && (
+                        <p className="mt-1 text-sm text-gray-500 inline-flex items-center gap-1">
+                          <MapPinIcon className="w-4 h-4" />
+                          {stayPlace}
+                        </p>
+                      )}
+                      {(isConfirmed || isCompleted) && stayAddress && (
+                        <p className="mt-1 text-sm text-gray-600 line-clamp-2">{stayAddress}</p>
+                      )}
+                    </div>
+                  </Link>
+                ) : (
+                  <div>
+                    <div className="aspect-[16/9] bg-gray-100">
+                      <img src={stayImage} alt="" className="w-full h-full object-cover" />
+                    </div>
+                    <div className="p-5">
+                      <h2 className="text-lg font-semibold text-gray-900">{stayTitle}</h2>
+                      {stayPlace && <p className="mt-1 text-sm text-gray-500">{stayPlace}</p>}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {!isHostPending && (
             <section className="bg-white border border-gray-200 p-5">
               <h2 className="text-base font-semibold text-gray-900 mb-4">Your trip</h2>
               <div className={`grid gap-4 text-sm ${isBnbBooking ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -742,8 +798,9 @@ const BookingDetailPage = () => {
                 </div>
               )}
             </section>
+            )}
 
-            {hasHouseManual && (
+            {!isHostPending && hasHouseManual && (
               <section className="bg-white border border-gray-200 p-5">
                 <h2 className="text-base font-semibold text-gray-900 mb-4">House manual</h2>
                 <div className="space-y-3 text-sm">
@@ -1049,9 +1106,13 @@ const BookingDetailPage = () => {
             <button
               type="button"
               onClick={() => navigate('/dashboard', { state: { initialTab: 'bookings' } })}
-              className="w-full border border-gray-300 text-gray-700 py-2.5 px-4 font-medium hover:bg-gray-50"
+              className={
+                isHostPending
+                  ? 'w-full text-center text-sm font-medium text-gray-500 hover:text-gray-700 py-1'
+                  : 'w-full border border-gray-300 text-gray-700 py-2.5 px-4 font-medium hover:bg-gray-50'
+              }
             >
-              View All My Bookings
+              {isHostPending ? 'View all my bookings' : 'View All My Bookings'}
             </button>
 
             {(isConfirmed || isCompleted) && (
