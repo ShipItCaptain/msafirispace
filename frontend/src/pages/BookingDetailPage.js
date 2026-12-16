@@ -588,11 +588,7 @@ const BookingDetailPage = () => {
             {hero.tone === 'red' && <ShieldCheckIcon className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />}
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{hero.title}</h1>
-              <p className="mt-1 text-sm opacity-90">
-                {stayTitle}
-                {stayPlace ? ` · ${stayPlace}` : ''} · {dateLine}
-              </p>
-              <p className="mt-2 text-sm opacity-90">{hero.body}</p>
+              <p className="mt-1.5 text-sm opacity-90">{hero.body}</p>
 
               {successState && (
                 <div className="mt-3 text-sm font-medium">
