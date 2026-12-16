@@ -27,6 +27,8 @@ import {
   IconChargingPile,
   IconFirstAidKit,
   IconIroning,
+  IconDeviceCctv,
+  IconWindow,
 } from '@tabler/icons-react';
 
 // Amenity names are free text (from hosts), so match on keywords to pick a
@@ -52,8 +54,10 @@ const AMENITY_ICON_RULES = [
   [/pool|swim/i, IconPool],
   [/minibar|mini bar/i, IconGift],
   [/safe\b/i, IconLock],
-  [/security|camera/i, IconShieldCheck],
-  [/tv|television/i, IconDeviceTv],
+  [/cctv|security camera/i, IconDeviceCctv],
+  [/security/i, IconShieldCheck],
+  [/\btv\b|television/i, IconDeviceTv],
+  [/balcony/i, IconWindow],
   [/smoke alarm|carbon monoxide|fire extinguisher/i, IconBell],
   [/air conditioning|\bac\b/i, IconSnowflake],
   [/wide doorway|step-free|accessib|wheelchair/i, IconWheelchair],
